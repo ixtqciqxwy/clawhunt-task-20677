@@ -1,0 +1,32 @@
+Negative control: reference fix with If-Match optimistic lock removed (partial fix)
+command: pytest verifier/test_api_contract.py -q
+exit_code=1
+
+.......F.........                                                        [100%]
+=================================== FAILURES ===================================
+_______________________ test_stale_if_match_returns_412 ________________________
+
+client = <starlette.testclient.TestClient object at 0x74ee9b707e90>
+
+    def test_stale_if_match_returns_412(client: TestClient) -> None:
+        buoy = first_buoy(client)
+        before = client.get(f"/api/buoys/{buoy['id']}").json()
+        resp = client.post(
+            f"/api/buoys/{buoy['id']}/battery-swaps",
+            json={"cellVolts": 12.5, "servicedAt": "2026-12-20T09:00:00Z"},
+            headers={"If-Match": '"v999"', "Idempotency-Key": "verifier-stale-1"},
+        )
+>       assert resp.status_code == 412
+E       assert 201 == 412
+E        +  where 201 = <Response [201 Created]>.status_code
+
+clawhunt-task-20677/verifier/test_api_contract.py:127: AssertionError
+=============================== warnings summary ===============================
+.venv/lib/python3.12/site-packages/starlette/testclient.py:40
+  /home/hatch/workspace/clawhunt-20677/.venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED clawhunt-task-20677/verifier/test_api_contract.py::test_stale_if_match_returns_412
+1 failed, 16 passed, 1 warning in 0.53s

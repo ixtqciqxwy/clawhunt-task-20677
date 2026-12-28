@@ -1,0 +1,35 @@
+{
+  "method": "verifier/benchmark.py via Starlette TestClient, 50 list requests per variant",
+  "variants": [
+    {
+      "label": "broken",
+      "page1_page2_overlap_ids": 20,
+      "double_submit_distinct_swap_ids": 2,
+      "cell_volts_json_type": "str",
+      "naive_timestamp_http": 400,
+      "page1_payload_bytes": 2899,
+      "list_p50_ms": 1.61,
+      "list_p95_ms": 1.94
+    },
+    {
+      "label": "reference",
+      "page1_page2_overlap_ids": 0,
+      "double_submit_distinct_swap_ids": 1,
+      "cell_volts_json_type": "float",
+      "naive_timestamp_http": 201,
+      "page1_payload_bytes": 2833,
+      "list_p50_ms": 1.63,
+      "list_p95_ms": 2.15
+    },
+    {
+      "label": "alt_impl",
+      "page1_page2_overlap_ids": 0,
+      "double_submit_distinct_swap_ids": 1,
+      "cell_volts_json_type": "float",
+      "naive_timestamp_http": 201,
+      "page1_payload_bytes": 2833,
+      "list_p50_ms": 1.42,
+      "list_p95_ms": 1.65
+    }
+  ]
+}

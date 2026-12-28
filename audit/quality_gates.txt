@@ -1,0 +1,18 @@
+Quality gates executed in the authoring sandbox (2026-12-28 UTC)
+
+$ ruff check workspace/backend verifier (broken, reference and alt variants)
+All checks passed!
+ruff exit_code=0
+
+$ npx tsc --noEmit (frontend with broken, reference and alt apiClient/BuoyBoard)
+TSC_BROKEN_OK / TSC_FIXED_OK / TSC_ALT_OK (strict, noUnusedLocals)
+
+$ npm run build (reference frontend)
+dist/index.html 0.27 kB; dist/assets/index-*.js 146.67 kB (gzip 47.38 kB); built in 688ms
+
+$ git apply --check solution/reference.patch && git apply --check solution/alt_impl.patch
+both exit 0 against the pristine initial workspace (see audit/oracle_result.txt, audit/alt_impl_result.txt)
+
+Docker: docker CLI/daemon not present in the authoring sandbox; docker compose build/up NOT executed locally.
+Playwright: verifier/test_e2e_playwright.py present; not executed locally (no running stack / browser); module skips with explicit reason.
+verify_milestones.py / rubric_engine.py from harbor_kit target milestone-DAG and rubric layouts (B4/B6); this B5 package has no milestones/ or rubric/ directory, so they do not apply.

@@ -1,0 +1,13 @@
+id: clawhunt-task-20677
+title: "B5 FastAPI + React interface integration: buoy maintenance console"
+category: api
+difficulty: medium
+stack:
+  backend: FastAPI 0.115.6 + Pydantic 2.10.3 (Python 3.12)
+  frontend: React 18.3.1 + TypeScript 5.6.3 + Vite 5.4.11
+  database: PostgreSQL 16 (postgres:16-alpine, asyncpg 0.30.0 driver)
+seed: 620677
+workspace: workspace/
+solution: solution/solve.sh
+verifier: verifier/run_verifier.sh
+time_limit_hours: 72

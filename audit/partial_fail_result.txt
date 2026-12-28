@@ -1,0 +1,34 @@
+Negative control: reference fix with Idempotency-Key replay removed (partial fix)
+command: pytest verifier/test_api_contract.py -q
+exit_code=1
+
+=================================== FAILURES ===================================
+________________ test_idempotency_key_replays_without_duplicate ________________
+
+client = <starlette.testclient.TestClient object at 0x753568d3f1a0>
+
+    def test_idempotency_key_replays_without_duplicate(client: TestClient) -> None:
+        buoy = first_buoy(client)
+        payload = {"cellVolts": 12.75, "servicedAt": "2026-12-20T10:00:00Z"}
+        headers = {"Idempotency-Key": "verifier-replay-1"}
+        first = client.post(
+            f"/api/buoys/{buoy['id']}/battery-swaps", json=payload, headers=headers
+        )
+        second = client.post(
+            f"/api/buoys/{buoy['id']}/battery-swaps", json=payload, headers=headers
+        )
+        assert first.status_code == 201
+        assert second.status_code == 201
+>       assert second.json()["swapId"] == first.json()["swapId"]
+E       assert 203 == 202
+
+clawhunt-task-20677/verifier/test_api_contract.py:144: AssertionError
+=============================== warnings summary ===============================
+.venv/lib/python3.12/site-packages/starlette/testclient.py:40
+  /home/hatch/workspace/clawhunt-20677/.venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED clawhunt-task-20677/verifier/test_api_contract.py::test_idempotency_key_replays_without_duplicate
+1 failed, 16 passed, 1 warning in 0.50s
