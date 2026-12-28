@@ -21,7 +21,7 @@ exit_code=1
 E       assert 8 == 1
 E        +  where 8 = len({201, 202, 203, 204, 205, 206, ...})
 
-clawhunt-task-20677/verifier/test_api_contract.py:268: AssertionError
+clawhunt-task-20677/verifier/test_api_contract.py:274: AssertionError
 =============================== warnings summary ===============================
 .venv/lib/python3.12/site-packages/starlette/testclient.py:40
   /home/hatch/workspace/clawhunt-20677/.venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
@@ -31,4 +31,4 @@ clawhunt-task-20677/verifier/test_api_contract.py:268: AssertionError
 =========================== short test summary info ============================
 FAILED clawhunt-task-20677/verifier/test_api_contract.py::test_idempotency_key_replays_without_duplicate
 FAILED clawhunt-task-20677/verifier/test_api_contract.py::test_concurrent_double_submit_creates_one_swap
-2 failed, 17 passed, 1 warning in 0.57s
+2 failed, 17 passed, 1 warning in 0.58s

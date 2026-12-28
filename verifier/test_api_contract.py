@@ -242,6 +242,12 @@ def test_list_latency_p95_under_160ms(client: TestClient) -> None:
             resp = client.get("/api/buoys", params={"page": page, "pageSize": 20})
             samples.append((time.perf_counter() - start) * 1000)
             assert resp.status_code == 200
+            # Latency only counts on contract-correct responses: camelCase
+            # page envelope with numeric cellVolts on every sampled page.
+            body = resp.json()
+            assert body["totalCount"] == 96
+            assert body["page"] == page
+            assert isinstance(body["items"][0]["cellVolts"], (int, float))
     p95 = statistics.quantiles(samples, n=20)[18]
     assert p95 < 160
 

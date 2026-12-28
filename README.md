@@ -47,8 +47,8 @@ Measured locally with `verifier/benchmark.py` through Starlette TestClient,
 | GET /api/buoys p95 ms | 1.94 | 2.15 | 1.65 |
 
 Verifier outcomes (19 contract tests, audit/*.txt): initial broken
-workspace 18 failed / 1 passed; reference implementation 19 passed; alt
-implementation 19 passed; fixed-frontend-only control 17 failed / 2 passed;
+workspace 19 failed / 0 passed; reference implementation 19 passed; alt
+implementation 19 passed; fixed-frontend-only control 18 failed / 1 passed (only the frontend static contract test);
 reference minus idempotency replay 2 failed
 (`test_idempotency_key_replays_without_duplicate`,
 `test_concurrent_double_submit_creates_one_swap`); reference minus
