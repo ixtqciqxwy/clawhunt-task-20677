@@ -244,3 +244,45 @@ def test_list_latency_p95_under_160ms(client: TestClient) -> None:
             assert resp.status_code == 200
     p95 = statistics.quantiles(samples, n=20)[18]
     assert p95 < 160
+
+
+def test_concurrent_double_submit_creates_one_swap() -> None:
+    import concurrent.futures
+
+    for name in ("app", "schemas", "seed_buoys"):
+        sys.modules.pop(name, None)
+    app_module = importlib.import_module("app")
+    payload = {"cellVolts": 12.4, "servicedAt": "2026-12-20T14:00:00Z"}
+    headers = {"Idempotency-Key": "verifier-concurrent-1"}
+
+    def submit() -> tuple[int, int]:
+        with TestClient(app_module.app) as thread_client:
+            resp = thread_client.post(
+                "/api/buoys/5/battery-swaps", json=payload, headers=headers
+            )
+            return resp.status_code, resp.json()["swapId"]
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+        results = list(pool.map(lambda _: submit(), range(8)))
+    assert all(status == 201 for status, _ in results)
+    assert len({swap_id for _, swap_id in results}) == 1
+
+
+def test_openapi_contract_surface(client: TestClient) -> None:
+    spec = client.get("/openapi.json").json()
+    paths = spec["paths"]
+    for route in (
+        "/api/health",
+        "/api/buoys",
+        "/api/buoys/{buoy_id}",
+        "/api/buoys/{buoy_id}/battery-swaps",
+        "/api/beacon-logs",
+    ):
+        assert route in paths
+    swap_params = {
+        param["name"]
+        for param in paths["/api/buoys/{buoy_id}/battery-swaps"]["post"].get(
+            "parameters", []
+        )
+    }
+    assert {"If-Match", "Idempotency-Key"} <= swap_params

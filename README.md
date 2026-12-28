@@ -14,7 +14,7 @@ in a maritime lighthouse-buoy maintenance console, preserving seeded data
 - `solution/solve.sh`, `solution/reference.patch`: reference fix
 - `solution/alt_impl.patch`: second, structurally distinct valid fix
   (explicit wire mappers, per-buoy locks, fingerprint idempotency)
-- `verifier/test_api_contract.py`: 17 behavior-only contract tests
+- `verifier/test_api_contract.py`: 19 behavior-only contract tests
 - `verifier/test_e2e_playwright.py`: browser checks for the Compose stack
 - `verifier/benchmark.py`: before/after metric measurement
 - `Dockerfile`, `docker-compose.yml`: offline two-container stack
@@ -46,11 +46,12 @@ Measured locally with `verifier/benchmark.py` through Starlette TestClient,
 | GET /api/buoys p50 ms | 1.61 | 1.63 | 1.42 |
 | GET /api/buoys p95 ms | 1.94 | 2.15 | 1.65 |
 
-Verifier outcomes (17 contract tests, audit/*.txt): initial broken
-workspace 16 failed / 1 passed; reference implementation 17 passed; alt
-implementation 17 passed; fixed-frontend-only control 15 failed / 2 passed;
-reference minus idempotency replay 1 failed
-(`test_idempotency_key_replays_without_duplicate`); reference minus
+Verifier outcomes (19 contract tests, audit/*.txt): initial broken
+workspace 18 failed / 1 passed; reference implementation 19 passed; alt
+implementation 19 passed; fixed-frontend-only control 17 failed / 2 passed;
+reference minus idempotency replay 2 failed
+(`test_idempotency_key_replays_without_duplicate`,
+`test_concurrent_double_submit_creates_one_swap`); reference minus
 If-Match check 1 failed (`test_stale_if_match_returns_412`).
 
 ## Run it
@@ -61,7 +62,7 @@ Local API only:
 pip install -r workspace/backend/requirements.txt
 uvicorn app:app --app-dir workspace/backend --port 8000
 bash solution/solve.sh          # apply the reference fix
-bash verifier/run_verifier.sh   # 17 contract tests + Playwright checks
+bash verifier/run_verifier.sh   # 19 contract tests + Playwright checks
 ```
 
 Full stack (Docker): `docker compose build && docker compose up -d --wait`,

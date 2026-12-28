@@ -2,12 +2,10 @@ NOP control: initial broken workspace, no fix applied
 command: pytest verifier/test_api_contract.py -q (BUOY_BACKEND_DIR=workspace/backend)
 exit_code=1
 
-        client_ts = (FRONTEND_SRC / "apiClient.ts").read_text()
-        board_tsx = (FRONTEND_SRC / "BuoyBoard.tsx").read_text()
->       assert "FormData" in client_ts
-E       AssertionError: assert 'FormData' in '// SPDX-License-Identifier: MIT\n// Initial workspace client. It was written against the contract in\n// instruction....ined against the snake_case payload, so the\n  // delta renders as NaN.\n  return buoy.cellVolts - previousVolts;\n}\n'
+E         'If-Match'
+E         'Idempotency-Key'
 
-clawhunt-task-20677/verifier/test_api_contract.py:229: AssertionError
+clawhunt-task-20677/verifier/test_api_contract.py:288: AssertionError
 =============================== warnings summary ===============================
 .venv/lib/python3.12/site-packages/starlette/testclient.py:40
   /home/hatch/workspace/clawhunt-20677/.venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
@@ -31,4 +29,6 @@ FAILED clawhunt-task-20677/verifier/test_api_contract.py::test_multipart_csv_upl
 FAILED clawhunt-task-20677/verifier/test_api_contract.py::test_json_upload_rejected_with_field_errors
 FAILED clawhunt-task-20677/verifier/test_api_contract.py::test_cors_preflight_and_exposed_etag
 FAILED clawhunt-task-20677/verifier/test_api_contract.py::test_frontend_client_uses_contract
-16 failed, 1 passed, 1 warning in 0.55s
+FAILED clawhunt-task-20677/verifier/test_api_contract.py::test_concurrent_double_submit_creates_one_swap
+FAILED clawhunt-task-20677/verifier/test_api_contract.py::test_openapi_contract_surface
+18 failed, 1 passed, 1 warning in 0.67s

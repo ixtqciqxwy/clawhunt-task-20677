@@ -2,11 +2,11 @@ Negative control: reference fix with If-Match optimistic lock removed (partial f
 command: pytest verifier/test_api_contract.py -q
 exit_code=1
 
-.......F.........                                                        [100%]
+.......F...........                                                      [100%]
 =================================== FAILURES ===================================
 _______________________ test_stale_if_match_returns_412 ________________________
 
-client = <starlette.testclient.TestClient object at 0x74ee9b707e90>
+client = <starlette.testclient.TestClient object at 0x7f9eef58d640>
 
     def test_stale_if_match_returns_412(client: TestClient) -> None:
         buoy = first_buoy(client)
@@ -29,4 +29,4 @@ clawhunt-task-20677/verifier/test_api_contract.py:127: AssertionError
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
 =========================== short test summary info ============================
 FAILED clawhunt-task-20677/verifier/test_api_contract.py::test_stale_if_match_returns_412
-1 failed, 16 passed, 1 warning in 0.53s
+1 failed, 18 passed, 1 warning in 0.54s

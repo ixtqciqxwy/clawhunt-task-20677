@@ -2,27 +2,26 @@ Negative control: reference fix with Idempotency-Key replay removed (partial fix
 command: pytest verifier/test_api_contract.py -q
 exit_code=1
 
-=================================== FAILURES ===================================
-________________ test_idempotency_key_replays_without_duplicate ________________
+            sys.modules.pop(name, None)
+        app_module = importlib.import_module("app")
+        payload = {"cellVolts": 12.4, "servicedAt": "2026-12-20T14:00:00Z"}
+        headers = {"Idempotency-Key": "verifier-concurrent-1"}
+    
+        def submit() -> tuple[int, int]:
+            with TestClient(app_module.app) as thread_client:
+                resp = thread_client.post(
+                    "/api/buoys/5/battery-swaps", json=payload, headers=headers
+                )
+                return resp.status_code, resp.json()["swapId"]
+    
+        with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+            results = list(pool.map(lambda _: submit(), range(8)))
+        assert all(status == 201 for status, _ in results)
+>       assert len({swap_id for _, swap_id in results}) == 1
+E       assert 8 == 1
+E        +  where 8 = len({201, 202, 203, 204, 205, 206, ...})
 
-client = <starlette.testclient.TestClient object at 0x753568d3f1a0>
-
-    def test_idempotency_key_replays_without_duplicate(client: TestClient) -> None:
-        buoy = first_buoy(client)
-        payload = {"cellVolts": 12.75, "servicedAt": "2026-12-20T10:00:00Z"}
-        headers = {"Idempotency-Key": "verifier-replay-1"}
-        first = client.post(
-            f"/api/buoys/{buoy['id']}/battery-swaps", json=payload, headers=headers
-        )
-        second = client.post(
-            f"/api/buoys/{buoy['id']}/battery-swaps", json=payload, headers=headers
-        )
-        assert first.status_code == 201
-        assert second.status_code == 201
->       assert second.json()["swapId"] == first.json()["swapId"]
-E       assert 203 == 202
-
-clawhunt-task-20677/verifier/test_api_contract.py:144: AssertionError
+clawhunt-task-20677/verifier/test_api_contract.py:268: AssertionError
 =============================== warnings summary ===============================
 .venv/lib/python3.12/site-packages/starlette/testclient.py:40
   /home/hatch/workspace/clawhunt-20677/.venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
@@ -31,4 +30,5 @@ clawhunt-task-20677/verifier/test_api_contract.py:144: AssertionError
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
 =========================== short test summary info ============================
 FAILED clawhunt-task-20677/verifier/test_api_contract.py::test_idempotency_key_replays_without_duplicate
-1 failed, 16 passed, 1 warning in 0.50s
+FAILED clawhunt-task-20677/verifier/test_api_contract.py::test_concurrent_double_submit_creates_one_swap
+2 failed, 17 passed, 1 warning in 0.57s

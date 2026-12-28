@@ -2,13 +2,11 @@ Negative control: fixed React client only, backend left broken (static/UI shortc
 command: pytest verifier/test_api_contract.py -q
 exit_code=1
 
-            },
-        )
->       assert preflight.status_code == 200
-E       assert 400 == 200
-E        +  where 400 = <Response [400 Bad Request]>.status_code
+E         Extra items in the left set:
+E         'If-Match'
+E         'Idempotency-Key'
 
-clawhunt-task-20677/verifier/test_api_contract.py:217: AssertionError
+clawhunt-task-20677/verifier/test_api_contract.py:288: AssertionError
 =============================== warnings summary ===============================
 .venv/lib/python3.12/site-packages/starlette/testclient.py:40
   /home/hatch/workspace/clawhunt-20677/.venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
@@ -31,4 +29,6 @@ FAILED clawhunt-task-20677/verifier/test_api_contract.py::test_bad_timestamp_422
 FAILED clawhunt-task-20677/verifier/test_api_contract.py::test_multipart_csv_upload
 FAILED clawhunt-task-20677/verifier/test_api_contract.py::test_json_upload_rejected_with_field_errors
 FAILED clawhunt-task-20677/verifier/test_api_contract.py::test_cors_preflight_and_exposed_etag
-15 failed, 2 passed, 1 warning in 0.52s
+FAILED clawhunt-task-20677/verifier/test_api_contract.py::test_concurrent_double_submit_creates_one_swap
+FAILED clawhunt-task-20677/verifier/test_api_contract.py::test_openapi_contract_surface
+17 failed, 2 passed, 1 warning in 0.62s
