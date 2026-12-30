@@ -1,0 +1,57 @@
+# Live Docker Verification Proof (#20677 V3.0.0)
+
+- Static AST Reachability: {'skipped': True, 'orphans': []}
+- Exact Duplicate Code/SQL Files: 0
+- Compose Services: ['db', 'cache', 'api', 'solve', 'verify'] (valid=True, drivers_match=True)
+- Patch Divergence (`reference.patch` vs `alt_impl.patch`): SequenceMatcher = 0.022
+- Solve Container Isolation: True
+
+## NOP (Untouched Starter)
+- runner: live_docker_compose
+- verify_rc: 1
+- tail:
+egrationTests.test_http_write_lands_in_postgres_and_report_uses_redis)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/app/tests/test_live_integration.py", line 140, in test_http_write_lands_in_postgres_and_report_uses_redis
+    self.assertEqual(created["depth_m"], 12.346)
+AssertionError: 12.345 != 12.346
+
+----------------------------------------------------------------------
+Ran 33 tests in 1.933s
+
+FAILED (failures=15, errors=2)
+
+## Oracle Reference Solution
+- runner: live_docker_compose
+- verify_rc: 0
+- live_pg_proof:
+6
+40
+- live_redis_proof:
+2
+total_commands_processed:75
+keyspace_hits:6
+keyspace_misses:2
+- tail:
+nds_in_postgres_and_report_uses_redis (test_live_integration.LiveIntegrationTests.test_http_write_lands_in_postgres_and_report_uses_redis) ... ok
+test_postgres_schema_and_seed_rows (test_live_integration.LiveIntegrationTests.test_postgres_schema_and_seed_rows) ... ok
+test_redis_commands_ttl_and_stats_growth (test_live_integration.LiveIntegrationTests.test_redis_commands_ttl_and_stats_growth) ... ok
+
+----------------------------------------------------------------------
+Ran 33 tests in 2.076s
+
+OK
+
+## Alternative Independent Solution
+- runner: live_docker_compose
+- verify_rc: 0
+- tail:
+nds_in_postgres_and_report_uses_redis (test_live_integration.LiveIntegrationTests.test_http_write_lands_in_postgres_and_report_uses_redis) ... ok
+test_postgres_schema_and_seed_rows (test_live_integration.LiveIntegrationTests.test_postgres_schema_and_seed_rows) ... ok
+test_redis_commands_ttl_and_stats_growth (test_live_integration.LiveIntegrationTests.test_redis_commands_ttl_and_stats_growth) ... ok
+
+----------------------------------------------------------------------
+Ran 33 tests in 1.975s
+
+OK

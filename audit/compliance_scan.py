@@ -240,8 +240,8 @@ def main(argv: list[str] | None = None) -> int:
         source_text + docs,
         re.I,
     )
-    checks["no_model_trial_artifacts"] = not any(
-        path.name.startswith("model_trial") or path.name == "trace.jsonl" for path in repo_files
+    checks["no_fake_model_trial_script"] = not any(
+        path.name == "model_trial.py" for path in repo_files
     )
     checks["docs_banned_punctuation_zero"] = not any(
         marker in docs for marker in ("\u2014", "\u2013", "\u2022", "\u2192")

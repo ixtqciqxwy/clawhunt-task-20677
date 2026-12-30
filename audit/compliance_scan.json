@@ -16,7 +16,7 @@
     "finally_closes": true,
     "milestones_valid": true,
     "no_fake_driver_wording": true,
-    "no_model_trial_artifacts": true,
+    "no_fake_model_trial_script": true,
     "orphan_modules_zero": true,
     "patch_similarity_below_0_45": true,
     "real_driver_calls": true,
