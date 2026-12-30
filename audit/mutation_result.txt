@@ -1,0 +1,4 @@
+status=PASS
+mutants_total=38
+mutants_killed=38
+kill_rate=1.000000

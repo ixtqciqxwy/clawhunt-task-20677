@@ -1,0 +1,199 @@
+{
+  "kill_rate": 1.0,
+  "mutants_killed": 38,
+  "mutants_total": 38,
+  "results": [
+    {
+      "file": "normalization.py",
+      "id": "depth-quantum",
+      "status": "killed"
+    },
+    {
+      "file": "normalization.py",
+      "id": "timestamp-offset",
+      "status": "killed"
+    },
+    {
+      "file": "pagination.py",
+      "id": "pagination-total",
+      "status": "killed"
+    },
+    {
+      "file": "risk.py",
+      "id": "risk-offline",
+      "status": "killed"
+    },
+    {
+      "file": "risk.py",
+      "id": "risk-battery",
+      "status": "killed"
+    },
+    {
+      "file": "risk.py",
+      "id": "risk-staleness",
+      "status": "killed"
+    },
+    {
+      "file": "risk.py",
+      "id": "risk-inspection",
+      "status": "killed"
+    },
+    {
+      "file": "risk.py",
+      "id": "risk-band",
+      "status": "killed"
+    },
+    {
+      "file": "scheduling.py",
+      "id": "schedule-half-open",
+      "status": "killed"
+    },
+    {
+      "file": "scheduling.py",
+      "id": "schedule-buoy",
+      "status": "killed"
+    },
+    {
+      "file": "inventory.py",
+      "id": "inventory-quantity",
+      "status": "killed"
+    },
+    {
+      "file": "inventory.py",
+      "id": "inventory-fingerprint",
+      "status": "killed"
+    },
+    {
+      "file": "routing.py",
+      "id": "route-order",
+      "status": "killed"
+    },
+    {
+      "file": "reporting.py",
+      "id": "report-fleet",
+      "status": "killed"
+    },
+    {
+      "file": "reporting.py",
+      "id": "report-average",
+      "status": "killed"
+    },
+    {
+      "file": "importers.py",
+      "id": "import-row-number",
+      "status": "killed"
+    },
+    {
+      "file": "importers.py",
+      "id": "import-duplicate",
+      "status": "killed"
+    },
+    {
+      "file": "telemetry.py",
+      "id": "telemetry-key",
+      "status": "killed"
+    },
+    {
+      "file": "telemetry.py",
+      "id": "telemetry-stale",
+      "status": "killed"
+    },
+    {
+      "file": "compliance.py",
+      "id": "compliance-interval",
+      "status": "killed"
+    },
+    {
+      "file": "cache.py",
+      "id": "cache-single-write",
+      "status": "killed"
+    },
+    {
+      "file": "service.py",
+      "id": "filter-region-case",
+      "status": "killed"
+    },
+    {
+      "file": "service.py",
+      "id": "filter-status-case",
+      "status": "killed"
+    },
+    {
+      "file": "service.py",
+      "id": "etag-strong",
+      "status": "killed"
+    },
+    {
+      "file": "service.py",
+      "id": "etag-precondition",
+      "status": "killed"
+    },
+    {
+      "file": "service.py",
+      "id": "cache-invalidate",
+      "status": "killed"
+    },
+    {
+      "file": "service.py",
+      "id": "cors-allow-headers",
+      "status": "killed"
+    },
+    {
+      "file": "service.py",
+      "id": "cors-expose-headers",
+      "status": "killed"
+    },
+    {
+      "file": "validation.py",
+      "id": "validation-latitude",
+      "status": "killed"
+    },
+    {
+      "file": "validation.py",
+      "id": "validation-battery",
+      "status": "killed"
+    },
+    {
+      "file": "repository.py",
+      "id": "postgres-health-sql",
+      "status": "killed"
+    },
+    {
+      "file": "cache.py",
+      "id": "redis-setex",
+      "status": "killed"
+    },
+    {
+      "file": "http_api.py",
+      "id": "http-threading-server",
+      "status": "killed"
+    },
+    {
+      "file": "security.py",
+      "id": "security-etag-quote",
+      "status": "killed"
+    },
+    {
+      "file": "audit_trail.py",
+      "id": "audit-chain",
+      "status": "killed"
+    },
+    {
+      "file": "models.py",
+      "id": "model-depth-number",
+      "status": "killed"
+    },
+    {
+      "file": "geo.py",
+      "id": "geo-radius",
+      "status": "killed"
+    },
+    {
+      "file": "service.py",
+      "id": "schedule-capacity",
+      "status": "killed"
+    }
+  ],
+  "status": "PASS",
+  "version": "3.0.0"
+}

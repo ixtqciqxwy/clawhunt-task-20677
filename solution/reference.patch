@@ -1,800 +1,388 @@
-diff --git a/workspace/backend/app.py b/workspace/backend/app.py
-index ee3a20d..827d01e 100644
---- a/workspace/backend/app.py
-+++ b/workspace/backend/app.py
-@@ -1,40 +1,75 @@
- # SPDX-License-Identifier: MIT
- """FastAPI backend for the lighthouse-buoy maintenance console.
+diff --git a/buoyops/cache.py b/buoyops/cache.py
+index 9138901..8bd0836 100644
+--- a/buoyops/cache.py
++++ b/buoyops/cache.py
+@@ -199,7 +199,6 @@ class CacheGateway:
+         return value if isinstance(value, dict) else None
  
--Initial workspace state. The React client was built against the contract in
--instruction.md, but this service still speaks the older dialect:
--
--- snake_case JSON with 0-based offset/limit pagination
--- cell_volts as a string, serviced_at without a timezone designator, and
--  HTTP 400 when a client sends a naive local timestamp
--- CORS that omits If-Match / Idempotency-Key and hides ETag; no optimistic
--  locking and no idempotency deduplication, so double-clicks duplicate swaps
--- beacon logs accepted as JSON rows instead of multipart/form-data, and
--  validation failures without a field_errors array
-+Contract summary (see instruction.md):
-+- camelCase JSON, 1-based page/pageSize pagination with totalCount/totalPages
-+- cellVolts as a JSON number with NUMERIC(8,3) semantics (3 decimal places)
-+- servicedAt as ISO 8601 UTC with a trailing Z; naive timestamps sent by a
-+  client are interpreted as UTC instead of being rejected
-+- ETag / If-Match optimistic locking, HTTP 412 on a stale version
-+- Idempotency-Key deduplication for battery-swap creation
-+- multipart/form-data CSV upload for beacon logs
-+- HTTP 422 bodies carry a field_errors array for inline form display
-+
-+Storage: a deterministic in-memory store seeded with seed=620677 so the task
-+runs with zero external services. When DATABASE_URL is set, battery swaps are
-+also mirrored into PostgreSQL 16 through asyncpg (Apache-2.0).
- """
+     def store_report(self, report: dict) -> None:
+-        self.backend.set_json(self.REPORT_KEY, report, ttl_seconds=60)
+         self.backend.set_json(self.REPORT_KEY, report, ttl_seconds=60)
+         for region in sorted(report.get("by_region", {})):
+             self.backend.add_to_set(self.REGION_KEY, region)
+diff --git a/buoyops/compliance.py b/buoyops/compliance.py
+index 6a2852d..598ca13 100644
+--- a/buoyops/compliance.py
++++ b/buoyops/compliance.py
+@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
  
- from __future__ import annotations
+ from .normalization import parse_timestamp
  
-+import csv
-+import io
-+import os
- import threading
+-INSPECTION_INTERVAL_DAYS = 365
++INSPECTION_INTERVAL_DAYS = 180
+ 
+ 
+ def inspection_due_at(buoy: dict) -> datetime:
+diff --git a/buoyops/importers.py b/buoyops/importers.py
+index dfc1b96..3ffb7d2 100644
+--- a/buoyops/importers.py
++++ b/buoyops/importers.py
+@@ -38,13 +38,21 @@ def parse_buoy_csv(text: str) -> dict:
+     rejected: list[dict] = []
+     seen: set[str] = set()
+     for offset, raw in enumerate(reader):
+-        row_number = offset + 1
++        row_number = offset + 2
+         payload = {key: (value.strip() if isinstance(value, str) else value) for key, value in raw.items() if key}
+         try:
+             cleaned = validate_buoy_payload(payload)
+         except ValidationError as exc:
+             rejected.append({"row": row_number, "field_errors": exc.field_errors})
+             continue
++        if cleaned["id"] in seen:
++            rejected.append(
++                {
++                    "row": row_number,
++                    "field_errors": [{"field": "id", "message": "must not repeat within the file"}],
++                }
++            )
++            continue
+         seen.add(cleaned["id"])
+         imported.append(cleaned)
+     return {"imported": imported, "rejected": rejected}
+diff --git a/buoyops/inventory.py b/buoyops/inventory.py
+index 7f2144d..2cceb19 100644
+--- a/buoyops/inventory.py
++++ b/buoyops/inventory.py
+@@ -72,14 +72,7 @@ class InventoryLedger:
+             reservation_id = record.get("reservation_id")
+             if reservation_id in self.reservations:
+                 return copy.deepcopy(self.reservations[reservation_id]), True
+-        reservation_id = "RSV-" + hashlib.sha256(
+-            f"{order_id}:{fingerprint}:{idempotency_key}".encode("utf-8")
+-        ).hexdigest()[:12].upper()
+-        if idempotency_key:
+-            self.idempotency[idempotency_key] = {
+-                "fingerprint": fingerprint,
+-                "reservation_id": reservation_id,
+-            }
++        prepared: list[tuple[str, int]] = []
+         for item in items:
+             sku = normalize_sku(item["sku"])
+             if sku not in self.items:
+@@ -87,7 +80,12 @@ class InventoryLedger:
+             available = int(self.items[sku]["quantity_on_hand"]) - int(self.items[sku].get("reserved", 0))
+             if int(item["quantity"]) > available:
+                 raise ConflictError(f"insufficient stock for {sku}")
+-            self.items[sku]["reserved"] = int(self.items[sku].get("reserved", 0)) + int(item["quantity"])
++            prepared.append((sku, int(item["quantity"])))
++        reservation_id = "RSV-" + hashlib.sha256(
++            f"{order_id}:{fingerprint}:{idempotency_key}".encode("utf-8")
++        ).hexdigest()[:12].upper()
++        for sku, quantity in prepared:
++            self.items[sku]["reserved"] = int(self.items[sku].get("reserved", 0)) + quantity
+         reservation = {
+             "id": reservation_id,
+             "order_id": order_id,
+@@ -97,6 +95,11 @@ class InventoryLedger:
+             "created_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+         }
+         self.reservations[reservation_id] = reservation
++        if idempotency_key:
++            self.idempotency[idempotency_key] = {
++                "fingerprint": fingerprint,
++                "reservation_id": reservation_id,
++            }
+         return copy.deepcopy(reservation), False
+ 
+     def release(self, reservation_id: str) -> dict:
+diff --git a/buoyops/normalization.py b/buoyops/normalization.py
+index 3526f23..7d3e359 100644
+--- a/buoyops/normalization.py
++++ b/buoyops/normalization.py
+@@ -4,7 +4,7 @@ from __future__ import annotations
+ 
+ import re
  from datetime import datetime, timezone
--from decimal import ROUND_HALF_UP, Decimal
+-from decimal import ROUND_DOWN, Decimal, InvalidOperation
 +from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
  
--from fastapi import FastAPI
-+from fastapi import FastAPI, File, Header, Request, UploadFile
-+from fastapi.exceptions import RequestValidationError
- from fastapi.middleware.cors import CORSMiddleware
- from fastapi.responses import JSONResponse
+ from .errors import ValidationError, field_error
  
--from schemas import BeaconRowsIn, BuoyOut, BuoyPage, SwapIn
-+from schemas import BeaconUploadOut, BuoyOut, BuoyPage, SwapIn, SwapOut
- from seed_buoys import SECTORS, build_seed, seed_digest
+@@ -41,7 +41,7 @@ def parse_decimal(value: object, field_name: str) -> Decimal:
  
- CENT = Decimal("0.001")
-+VOLT_MIN = Decimal("2.000")
-+VOLT_MAX = Decimal("15.000")
-+
-+
-+def q3(value: Decimal) -> Decimal:
-+    return value.quantize(CENT, rounding=ROUND_HALF_UP)
-+
-+
-+def fmt_ts(moment: datetime) -> str:
-+    return moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-+
-+
-+def parse_ts(raw: str) -> datetime:
-+    """Parse ISO 8601; a naive value is interpreted as UTC per contract."""
-+    text = raw.strip()
-+    if text.endswith("Z"):
-+        text = text[:-1] + "+00:00"
-+    moment = datetime.fromisoformat(text)
-+    if moment.tzinfo is None:
-+        moment = moment.replace(tzinfo=timezone.utc)
-+    return moment.astimezone(timezone.utc)
-+
-+
-+def etag_for(buoy: dict) -> str:
-+    return f'"v{buoy["version"]}"'
+ def quantize_depth(value: object) -> Decimal:
+     amount = parse_decimal(value, "depth_m")
+-    return amount.quantize(Decimal("0.001"), rounding=ROUND_DOWN)
++    return amount.quantize(Decimal("0.001"), rounding=ROUND_HALF_UP)
  
  
- class Store:
-+    """Seeded in-memory store with compare-and-swap version updates."""
-+
-     def __init__(self) -> None:
-         buoys, logs = build_seed()
-         self.buoys = {b["id"]: dict(b) for b in buoys}
-         self.logs = list(logs)
-         self.next_swap_id = max(entry["swap_id"] for entry in logs) + 1
-+        self.idempotency: dict[str, tuple[int, dict, str]] = {}
-         self.lock = threading.Lock()
- 
-     def buoy_out(self, buoy: dict) -> BuoyOut:
-@@ -43,40 +78,59 @@ class Store:
-             code=buoy["code"],
-             sector=buoy["sector"],
-             buoy_state=buoy["buoy_state"],
--            cell_volts=str(buoy["cell_volts"].quantize(CENT, rounding=ROUND_HALF_UP)),
--            serviced_at=buoy["serviced_at"].strftime("%Y-%m-%dT%H:%M:%S"),
-+            cell_volts=q3(buoy["cell_volts"]),
-+            serviced_at=fmt_ts(buoy["serviced_at"]),
-             version=buoy["version"],
-         )
+ def format_depth(value: object) -> str:
+@@ -59,13 +59,13 @@ def parse_timestamp(value: object, field_name: str = "timestamp") -> datetime:
+         raise ValidationError([field_error(field_name, "must be ISO 8601")]) from exc
+     if parsed.tzinfo is None:
+         parsed = parsed.replace(tzinfo=timezone.utc)
+-    return parsed
++    return parsed.astimezone(timezone.utc)
  
  
- store = Store()
--app = FastAPI(title="Buoy Maintenance Console", version="0.9.0")
-+app = FastAPI(title="Buoy Maintenance Console", version="1.0.0")
- app.add_middleware(
-     CORSMiddleware,
-     allow_origins=["http://localhost:5173", "http://localhost:8080"],
-     allow_methods=["GET", "POST", "OPTIONS"],
--    allow_headers=["Content-Type"],
-+    allow_headers=["Content-Type", "If-Match", "Idempotency-Key"],
-+    expose_headers=["ETag", "Idempotency-Replayed"],
- )
+ def format_timestamp(value: datetime) -> str:
+     if value.tzinfo is None:
+         value = value.replace(tzinfo=timezone.utc)
+-    return value.isoformat().replace("+00:00", "Z")
++    return value.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
  
  
-+def field_error_body(errors: list[dict]) -> dict:
-+    return {"detail": "validation failed", "field_errors": errors}
-+
-+
-+@app.exception_handler(RequestValidationError)
-+async def validation_handler(_request: Request, exc: RequestValidationError) -> JSONResponse:
-+    errors = []
-+    for err in exc.errors():
-+        loc = [str(part) for part in err["loc"] if part != "body"]
-+        errors.append({"field": loc[-1] if loc else "body", "message": err["msg"]})
-+    return JSONResponse(status_code=422, content=field_error_body(errors))
-+
-+
- @app.get("/api/health")
- def health() -> dict:
-     return {
-         "status": "ok",
-         "sectors": len(SECTORS),
-         "buoys": len(store.buoys),
--        "battery_logs": len(store.logs),
--        "seed_digest": seed_digest(),
-+        "batteryLogs": len(store.logs),
-+        "seedDigest": seed_digest(),
-     }
- 
- 
- @app.get("/api/buoys", response_model=BuoyPage)
--def list_buoys(offset: int = 0, limit: int = 20, sector: str | None = None) -> BuoyPage:
-+def list_buoys(page: int = 1, pageSize: int = 20, sector: str | None = None) -> BuoyPage:
-     rows = sorted(store.buoys.values(), key=lambda b: b["id"])
-     if sector:
-         rows = [b for b in rows if b["sector"] == sector]
--    items = [store.buoy_out(b) for b in rows[offset:offset + limit]]
--    return BuoyPage(items=items, offset=offset, limit=limit, total_count=len(rows))
+ def normalize_timestamp(value: object, field_name: str = "timestamp") -> str:
+diff --git a/buoyops/pagination.py b/buoyops/pagination.py
+index d49ee86..eacd86f 100644
+--- a/buoyops/pagination.py
++++ b/buoyops/pagination.py
+@@ -43,7 +43,7 @@ def stable_sort(rows: list[dict], sort: str = "name") -> list[dict]:
+ def paginate(rows: list[dict], page: int, page_size: int) -> dict[str, Any]:
+     start = (page - 1) * page_size
+     items = rows[start : start + page_size]
+-    total = len(items)
 +    total = len(rows)
-+    total_pages = max(1, (total + pageSize - 1) // pageSize)
-+    page = min(max(page, 1), total_pages)
-+    start = (page - 1) * pageSize
-+    items = [store.buoy_out(b) for b in rows[start:start + pageSize]]
-+    return BuoyPage(items=items, page=page, page_size=pageSize,
-+                    total_count=total, total_pages=total_pages)
+     return {
+         "items": items,
+         "page": page,
+diff --git a/buoyops/reporting.py b/buoyops/reporting.py
+index 4ebfb39..44df87f 100644
+--- a/buoyops/reporting.py
++++ b/buoyops/reporting.py
+@@ -40,7 +40,7 @@ def build_report(
+     now: datetime | None = None,
+ ) -> dict:
+     moment = now or datetime.now(timezone.utc)
+-    visible = buoys[:20]
++    visible = list(buoys)
+     risks = [assess_risk(buoy, moment) for buoy in visible]
+     return {
+         "total_buoys": len(visible),
+diff --git a/buoyops/risk.py b/buoyops/risk.py
+index e585954..221acd3 100644
+--- a/buoyops/risk.py
++++ b/buoyops/risk.py
+@@ -8,9 +8,9 @@ from .normalization import parse_timestamp
+ 
+ STATUS_POINTS = {
+     "active": 0,
+-    "maintenance": 18,
+-    "offline": 42,
+-    "decommissioned": 8,
++    "maintenance": 15,
++    "offline": 35,
++    "decommissioned": 5,
+ }
  
  
- @app.get("/api/buoys/{buoy_id}", response_model=BuoyOut)
-@@ -84,53 +138,149 @@ def get_buoy(buoy_id: int) -> JSONResponse:
-     buoy = store.buoys.get(buoy_id)
-     if buoy is None:
-         return JSONResponse(status_code=404, content={"detail": "buoy not found"})
--    return JSONResponse(content=store.buoy_out(buoy).model_dump(mode="json"))
-+    body = store.buoy_out(buoy).model_dump(mode="json", by_alias=True)
-+    return JSONResponse(content=body, headers={"ETag": etag_for(buoy)})
-+
-+
-+def mirror_swap_to_postgres(swap: dict) -> None:
-+    url = os.environ.get("DATABASE_URL")
-+    if not url:
-+        return
-+    import asyncio
-+
-+    import asyncpg  # local import: only needed with DATABASE_URL set
+@@ -21,26 +21,22 @@ def _age_days(value: str, now: datetime) -> float:
  
-+    async def _mirror() -> None:
-+        conn = await asyncpg.connect(url)
-+        try:
-+            await conn.execute(
-+                "CREATE TABLE IF NOT EXISTS battery_logs ("
-+                "swap_id INTEGER PRIMARY KEY, buoy_id INTEGER, "
-+                "cell_volts NUMERIC(8,3), serviced_at TIMESTAMPTZ)"
-+            )
-+            await conn.execute(
-+                "INSERT INTO battery_logs VALUES ($1, $2, $3, $4) "
-+                "ON CONFLICT (swap_id) DO NOTHING",
-+                swap["swap_id"], swap["buoy_id"],
-+                swap["cell_volts"], swap["serviced_at"],
-+            )
-+        finally:
-+            await conn.close()
+ def battery_points(battery_pct: int) -> int:
+     battery = max(0, min(100, int(battery_pct)))
+-    if battery >= 70:
++    if battery >= 60:
+         return 0
+-    if battery >= 50:
+-        return 8
+-    if battery >= 30:
+-        return 18
+-    if battery >= 15:
+-        return 30
+-    return 42
++    if battery >= 40:
++        return 10
++    if battery >= 20:
++        return 22
++    return 35
  
--@app.post("/api/buoys/{buoy_id}/battery-swaps", status_code=201)
--def create_swap(buoy_id: int, payload: SwapIn) -> JSONResponse:
-+    asyncio.run(_mirror())
-+
-+
-+@app.post("/api/buoys/{buoy_id}/battery-swaps", response_model=SwapOut, status_code=201)
-+def create_swap(
-+    buoy_id: int,
-+    payload: SwapIn,
-+    if_match: str | None = Header(default=None, alias="If-Match"),
-+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
-+) -> JSONResponse:
-     buoy = store.buoys.get(buoy_id)
-     if buoy is None:
-         return JSONResponse(status_code=404, content={"detail": "buoy not found"})
--    text = payload.serviced_at.strip()
-     try:
--        moment = datetime.fromisoformat(text.replace("Z", "+00:00"))
-+        serviced = parse_ts(payload.serviced_at)
-     except ValueError:
--        return JSONResponse(status_code=400, content={"detail": "bad serviced_at"})
--    if moment.tzinfo is None:
-         return JSONResponse(
--            status_code=400,
--            content={"detail": "serviced_at must include a timezone offset"},
-+            status_code=422,
-+            content=field_error_body(
-+                [{"field": "servicedAt", "message": "must be an ISO 8601 timestamp"}]
-+            ),
+ 
+ def staleness_points(last_seen_at: str, now: datetime) -> int:
+     age = _age_days(last_seen_at, now)
+-    if age <= 1:
++    if age <= 3:
+         return 0
+-    if age <= 7:
+-        return 6
+-    if age <= 30:
+-        return 14
+-    return 24
++    if age <= 14:
++        return 10
++    return 20
+ 
+ 
+ def inspection_points(inspected_at: str, now: datetime) -> int:
+@@ -48,18 +44,16 @@ def inspection_points(inspected_at: str, now: datetime) -> int:
+     if age <= 90:
+         return 0
+     if age <= 180:
+-        return 8
+-    if age <= 365:
+-        return 16
+-    return 24
++        return 7
++    return 15
+ 
+ 
+ def risk_band(score: int) -> str:
+-    if score >= 80:
++    if score >= 75:
+         return "critical"
+-    if score >= 55:
++    if score >= 50:
+         return "high"
+-    if score >= 30:
++    if score >= 25:
+         return "medium"
+     return "low"
+ 
+diff --git a/buoyops/routing.py b/buoyops/routing.py
+index df60351..2552fbc 100644
+--- a/buoyops/routing.py
++++ b/buoyops/routing.py
+@@ -20,7 +20,7 @@ def nearest_order(origin: dict, stops: list[dict]) -> list[dict]:
+     ordered: list[dict] = []
+     cursor = origin
+     while remaining:
+-        choice = max(
++        choice = min(
+             remaining,
+             key=lambda stop: (point_distance_km(cursor, stop), str(stop.get("id", ""))),
          )
--    if payload.cell_volts < 2.0 or payload.cell_volts > 15.0:
--        return JSONResponse(status_code=400, content={"detail": "cell_volts out of range"})
-     with store.lock:
--        buoy["cell_volts"] = Decimal(str(payload.cell_volts)).quantize(
--            CENT, rounding=ROUND_HALF_UP
--        )
--        buoy["serviced_at"] = moment.astimezone(timezone.utc)
-+        if idempotency_key and idempotency_key in store.idempotency:
-+            status, body, etag = store.idempotency[idempotency_key]
-+            return JSONResponse(
-+                status_code=status, content=body,
-+                headers={"ETag": etag, "Idempotency-Replayed": "true"},
-+            )
-+        if if_match is not None and if_match != etag_for(buoy):
-+            return JSONResponse(
-+                status_code=412,
-+                content={
-+                    "detail": "stale version: reload the buoy and retry",
-+                    "currentVersion": buoy["version"],
-+                },
-+                headers={"ETag": etag_for(buoy)},
-+            )
-+        previous = q3(buoy["cell_volts"])
-+        new_volts = q3(payload.cell_volts)
-+        buoy["cell_volts"] = new_volts
-+        buoy["serviced_at"] = serviced
-         buoy["version"] += 1
--        swap_id = store.next_swap_id
-+        swap = {
-+            "swap_id": store.next_swap_id,
-+            "buoy_id": buoy_id,
-+            "cell_volts": new_volts,
-+            "serviced_at": serviced,
-+        }
-         store.next_swap_id += 1
--        store.logs.append(
--            {"swap_id": swap_id, "buoy_id": buoy_id,
--             "cell_volts": buoy["cell_volts"], "serviced_at": buoy["serviced_at"]}
-+        store.logs.append(swap)
-+        out = SwapOut(
-+            swap_id=swap["swap_id"],
-+            buoy_id=buoy_id,
-+            cell_volts=new_volts,
-+            previous_cell_volts=previous,
-+            drain_delta=q3(new_volts - previous),
-+            serviced_at=fmt_ts(serviced),
-+            version=buoy["version"],
-         )
--    return JSONResponse(
--        status_code=201,
--        content={
--            "swap_id": swap_id,
--            "buoy_id": buoy_id,
--            "cell_volts": str(buoy["cell_volts"]),
--            "serviced_at": buoy["serviced_at"].strftime("%Y-%m-%dT%H:%M:%S"),
--            "version": buoy["version"],
--        },
--    )
-+        body = out.model_dump(mode="json", by_alias=True)
-+        if idempotency_key:
-+            store.idempotency[idempotency_key] = (201, body, etag_for(buoy))
-+    mirror_swap_to_postgres(swap)
-+    return JSONResponse(status_code=201, content=body, headers={"ETag": etag_for(buoy)})
+@@ -57,7 +57,7 @@ def plan_route(origin: dict, buoy_ids: list[str], buoys: dict[str, dict]) -> dic
+         if buoy_id not in buoys:
+             raise NotFoundError(f"buoy {buoy_id} was not found")
+         stops.append(buoys[buoy_id])
+-    ordered = nearest_order(origin, stops)
++    ordered = two_opt(origin, nearest_order(origin, stops))
+     legs = []
+     cursor = origin
+     for stop in ordered:
+diff --git a/buoyops/scheduling.py b/buoyops/scheduling.py
+index 26ea34c..d763f96 100644
+--- a/buoyops/scheduling.py
++++ b/buoyops/scheduling.py
+@@ -11,7 +11,7 @@ ACTIVE_ORDER_STATUSES = {"open", "scheduled", "in_progress"}
  
  
--@app.post("/api/beacon-logs")
--def upload_beacon_logs(payload: BeaconRowsIn) -> dict:
--    return {"accepted": len(payload.rows), "rejected": 0, "errors": []}
-+@app.post("/api/beacon-logs", response_model=BeaconUploadOut)
-+async def upload_beacon_logs(file: UploadFile | None = File(default=None)) -> JSONResponse:
-+    if file is None:
-+        return JSONResponse(
-+            status_code=422,
-+            content=field_error_body(
-+                [{"field": "file", "message": "multipart/form-data file field is required"}]
-+            ),
-+        )
-+    text = (await file.read()).decode("utf-8", errors="replace")
-+    reader = csv.DictReader(io.StringIO(text))
-+    by_code = {b["code"]: b for b in store.buoys.values()}
-+    accepted = 0
-+    errors: list[dict] = []
-+    for row_no, row in enumerate(reader, start=2):
-+        code = (row.get("buoy_code") or "").strip()
-+        if code not in by_code:
-+            errors.append({"row": row_no, "field": "buoy_code",
-+                           "message": f"unknown buoy code {code!r}"})
-+            continue
-+        try:
-+            volts = q3(Decimal((row.get("cell_volts") or "").strip()))
-+        except InvalidOperation:
-+            errors.append({"row": row_no, "field": "cell_volts",
-+                           "message": "must be a number"})
-+            continue
-+        if volts < VOLT_MIN or volts > VOLT_MAX:
-+            errors.append({"row": row_no, "field": "cell_volts",
-+                           "message": "must be between 2.000 and 15.000"})
-+            continue
-+        try:
-+            serviced = parse_ts(row.get("serviced_at") or "")
-+        except ValueError:
-+            errors.append({"row": row_no, "field": "serviced_at",
-+                           "message": "must be an ISO 8601 timestamp"})
-+            continue
-+        with store.lock:
-+            buoy = by_code[code]
-+            buoy["cell_volts"] = volts
-+            buoy["serviced_at"] = serviced
-+            buoy["version"] += 1
-+            store.logs.append({"swap_id": store.next_swap_id, "buoy_id": buoy["id"],
-+                               "cell_volts": volts, "serviced_at": serviced})
-+            store.next_swap_id += 1
-+        accepted += 1
-+    out = BeaconUploadOut(accepted=accepted, rejected=len(errors), errors=errors)
-+    return JSONResponse(content=out.model_dump(mode="json", by_alias=True))
+ def intervals_overlap(start_a: datetime, end_a: datetime, start_b: datetime, end_b: datetime) -> bool:
+-    return start_a <= end_b and start_b <= end_a
++    return start_a < end_b and start_b < end_a
  
  
- # Serve the built React SPA when present (Docker image copies dist here).
-diff --git a/workspace/backend/schemas.py b/workspace/backend/schemas.py
-index bb7d308..a0f83fc 100644
---- a/workspace/backend/schemas.py
-+++ b/workspace/backend/schemas.py
-@@ -1,38 +1,82 @@
- # SPDX-License-Identifier: MIT
--"""Wire schemas for the buoy console API (initial workspace state).
-+"""Wire schemas for the buoy console API.
+ def order_window(order: dict) -> tuple[datetime, datetime]:
+@@ -34,6 +34,8 @@ def find_conflicts(candidate: dict, orders: list[dict]) -> list[dict]:
+             continue
+         if order.get("crew_id") == candidate.get("crew_id"):
+             conflicts.append({"order_id": order.get("id"), "reason": "crew_overlap"})
++        if order.get("buoy_id") == candidate.get("buoy_id"):
++            conflicts.append({"order_id": order.get("id"), "reason": "buoy_overlap"})
+     return conflicts
  
--Known drift versus the React client contract in instruction.md: fields are
--snake_case, cell_volts is serialized as a string, and serviced_at carries no
--timezone designator.
-+The public contract is camelCase JSON. Models keep snake_case attribute names
-+internally and use a Pydantic alias generator so serialization emits
-+camelCase while validation accepts the camelCase request fields.
- """
  
- from __future__ import annotations
+diff --git a/buoyops/service.py b/buoyops/service.py
+index c1de5d7..678553d 100644
+--- a/buoyops/service.py
++++ b/buoyops/service.py
+@@ -45,6 +45,11 @@ from .validation import (
+ VERSION = "3.0.0"
  
--from pydantic import BaseModel
-+from decimal import Decimal
  
-+from pydantic import BaseModel, ConfigDict, Field, field_serializer
-+from pydantic.alias_generators import to_camel
++def _etag_matches(candidate: str, current: str) -> bool:
++    values = [value.strip() for value in str(candidate).split(",")]
++    return "*" in values or current in values
 +
 +
-+class CamelModel(BaseModel):
-+    model_config = ConfigDict(
-+        alias_generator=to_camel,
-+        populate_by_name=True,
-+        serialize_by_alias=True,
-+    )
-+
-+
-+class BuoyOut(CamelModel):
-+    @field_serializer("cell_volts")
-+    def _volts_as_number(self, value: Decimal) -> float:
-+        # NUMERIC(8,3) value emitted as a JSON number, never a string.
-+        return float(value)
+ class BuoyOpsApplication:
+     def __init__(
+         self,
+@@ -69,7 +74,7 @@ class BuoyOpsApplication:
+         return event
  
--class BuoyOut(BaseModel):
-     id: int
-     code: str
-     sector: str
-     buoy_state: str
--    cell_volts: str
-+    cell_volts: Decimal
-     serviced_at: str
-     version: int
+     def _invalidate(self) -> None:
+-        return None
++        self.cache.invalidate_report()
  
+     def health(self) -> dict:
+         database = self.repository.health()
+@@ -97,9 +102,11 @@ class BuoyOpsApplication:
+         with self.lock:
+             rows = [public_buoy(row) for row in self.buoys.values()]
+             if region:
+-                rows = [row for row in rows if row["region"] == region]
++                wanted_region = normalize_region(region)
++                rows = [row for row in rows if row["region"] == wanted_region]
+             if status:
+-                rows = [row for row in rows if row["status"] == status]
++                wanted_status = normalize_status(status)
++                rows = [row for row in rows if row["status"] == wanted_status]
+             ordered = stable_sort(rows, sort)
+             return paginate(ordered, parse_page(page), parse_page_size(page_size))
  
--class BuoyPage(BaseModel):
-+class BuoyPage(CamelModel):
-     items: list[BuoyOut]
--    offset: int
--    limit: int
-+    page: int
-+    page_size: int
-     total_count: int
-+    total_pages: int
+@@ -111,7 +118,7 @@ class BuoyOpsApplication:
+             return public_buoy(self.buoys[key])
  
+     def buoy_etag(self, buoy_id: str) -> str:
+-        return "W/" + etag_for(self.get_buoy(buoy_id))
++        return etag_for(self.get_buoy(buoy_id))
  
--class SwapIn(BaseModel):
--    cell_volts: float
-+class SwapIn(CamelModel):
-+    cell_volts: Decimal = Field(ge=Decimal("2.000"), le=Decimal("15.000"))
-     serviced_at: str
-     note: str | None = None
+     def upsert_buoy(self, payload: dict, *, path_id: str | None = None, if_match: str | None = None) -> dict:
+         with self.lock:
+@@ -120,6 +127,8 @@ class BuoyOpsApplication:
+             if path_id is not None and existing is not None:
+                 if if_match is None:
+                     raise PreconditionRequiredError("If-Match header is required")
++                if not _etag_matches(if_match, etag_for(public_buoy(existing))):
++                    raise PreconditionFailedError("If-Match does not match the current buoy")
+             cleaned["version"] = int(existing.get("version", 1)) + 1 if existing else 1
+             self.buoys[cleaned["id"]] = copy.deepcopy(cleaned)
+             self.repository.save_record("buoys", cleaned)
+@@ -350,7 +359,8 @@ class BuoyOpsApplication:
+         cors = {
+             "Access-Control-Allow-Origin": "*",
+             "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
+-            "Access-Control-Allow-Headers": "Content-Type",
++            "Access-Control-Allow-Headers": "Content-Type, If-Match, Idempotency-Key",
++            "Access-Control-Expose-Headers": "ETag, Idempotent-Replay",
+         }
+         try:
+             if method == "OPTIONS":
+@@ -360,8 +370,6 @@ class BuoyOpsApplication:
+             return status, {**cors, "Content-Type": "application/json", **extra}, encoded
+         except DomainError as exc:
+             status, payload = error_payload(exc)
+-            if isinstance(exc, ValidationError):
+-                status = 400
+             encoded = json.dumps(payload, sort_keys=True).encode("utf-8")
+             return status, {**cors, "Content-Type": "application/json"}, encoded
  
- 
--class BeaconRowsIn(BaseModel):
--    rows: list[dict]
-+class SwapOut(CamelModel):
-+    @field_serializer("cell_volts", "previous_cell_volts", "drain_delta")
-+    def _volts_as_number(self, value: Decimal) -> float:
-+        return float(value)
-+
-+    swap_id: int
-+    buoy_id: int
-+    cell_volts: Decimal
-+    previous_cell_volts: Decimal
-+    drain_delta: Decimal
-+    serviced_at: str
-+    version: int
-+
-+
-+class FieldError(CamelModel):
-+    field: str
-+    message: str
-+
-+
-+class BeaconRowError(CamelModel):
-+    row: int
-+    field: str
-+    message: str
-+
-+
-+class BeaconUploadOut(CamelModel):
-+    accepted: int
-+    rejected: int
-+    errors: list[BeaconRowError]
-diff --git a/workspace/frontend/src/BuoyBoard.tsx b/workspace/frontend/src/BuoyBoard.tsx
-index c082b55..d9b0365 100644
---- a/workspace/frontend/src/BuoyBoard.tsx
-+++ b/workspace/frontend/src/BuoyBoard.tsx
-@@ -1,28 +1,100 @@
- // SPDX-License-Identifier: MIT
- import { useCallback, useEffect, useState } from "react";
--import { Buoy, fetchBuoys, submitSwap, uploadBeaconLogs } from "./apiClient";
-+import {
-+  ApiError,
-+  Buoy,
-+  FieldError,
-+  fetchBuoy,
-+  fetchBuoys,
-+  submitSwap,
-+  uploadBeaconLogs,
-+} from "./apiClient";
- 
- export default function BuoyBoard(): JSX.Element {
-   const [buoys, setBuoys] = useState<Buoy[]>([]);
-   const [page, setPage] = useState(1);
-+  const [totalPages, setTotalPages] = useState(1);
-+  const [totalCount, setTotalCount] = useState(0);
-   const [selected, setSelected] = useState<Buoy | null>(null);
-+  const [etag, setEtag] = useState("");
-   const [volts, setVolts] = useState("");
-   const [servicedAt, setServicedAt] = useState("");
-+  const [fieldErrors, setFieldErrors] = useState<FieldError[]>([]);
-+  const [notice, setNotice] = useState("");
- 
-   const load = useCallback(async (nextPage: number) => {
-     const data = await fetchBuoys(nextPage, 20);
-     setBuoys(data.items);
--    setPage(nextPage);
-+    setPage(data.page);
-+    setTotalPages(data.totalPages);
-+    setTotalCount(data.totalCount);
-   }, []);
- 
-   useEffect(() => {
-     void load(1);
-   }, [load]);
- 
-+  const errorFor = (field: string): string | undefined =>
-+    fieldErrors.find((e) => e.field === field)?.message;
-+
-+  const choose = async (buoy: Buoy) => {
-+    const { buoy: fresh, etag: freshEtag } = await fetchBuoy(buoy.id);
-+    setSelected(fresh);
-+    setEtag(freshEtag);
-+    setFieldErrors([]);
-+    setNotice("");
-+  };
-+
-+  const onSwap = async () => {
-+    if (!selected) return;
-+    try {
-+      const result = await submitSwap(
-+        selected.id,
-+        Number(volts),
-+        servicedAt,
-+        etag,
-+      );
-+      setNotice(
-+        `Swap ${result.swapId} recorded. Drain delta ${result.drainDelta.toFixed(3)} V.`,
-+      );
-+      setFieldErrors([]);
-+      await load(page);
-+      await choose(selected);
-+    } catch (err) {
-+      if (err instanceof ApiError) {
-+        setFieldErrors(err.fieldErrors);
-+        setNotice(
-+          err.status === 412
-+            ? "Stale version: the buoy changed since it was loaded. Reloaded data is shown."
-+            : err.message,
-+        );
-+        if (err.status === 412) await choose(selected);
-+      }
-+    }
-+  };
-+
-+  const onUpload = async (file: File | undefined) => {
-+    if (!file) return;
-+    try {
-+      const result = await uploadBeaconLogs(file);
-+      setNotice(
-+        `Beacon logs: ${result.accepted} accepted, ${result.rejected} rejected.`,
-+      );
-+      await load(page);
-+    } catch (err) {
-+      if (err instanceof ApiError) {
-+        setFieldErrors(err.fieldErrors);
-+        setNotice(err.message);
-+      }
-+    }
-+  };
-+
-   return (
-     <main>
-       <h1>Lighthouse Buoy Maintenance Console</h1>
--      <p>Page {page}</p>
-+      <p>
-+        {totalCount} buoys, page {page} of {totalPages}
-+      </p>
-       <table>
-         <thead>
-           <tr>
-@@ -30,7 +102,9 @@ export default function BuoyBoard(): JSX.Element {
-             <th>Sector</th>
-             <th>State</th>
-             <th>Cell volts</th>
--            <th>Serviced at</th>
-+            <th>Serviced at (UTC)</th>
-+            <th>Version</th>
-+            <th />
-           </tr>
-         </thead>
-         <tbody>
-@@ -39,10 +113,11 @@ export default function BuoyBoard(): JSX.Element {
-               <td>{buoy.code}</td>
-               <td>{buoy.sector}</td>
-               <td>{buoy.buoyState}</td>
--              <td>{buoy.cellVolts}</td>
-+              <td>{buoy.cellVolts.toFixed(3)}</td>
-               <td>{buoy.servicedAt}</td>
-+              <td>{buoy.version}</td>
-               <td>
--                <button type="button" onClick={() => setSelected(buoy)}>
-+                <button type="button" onClick={() => void choose(buoy)}>
-                   Service
-                 </button>
-               </td>
-@@ -50,36 +125,60 @@ export default function BuoyBoard(): JSX.Element {
-           ))}
-         </tbody>
-       </table>
--      <button type="button" onClick={() => void load(page + 1)}>
--        Next page
--      </button>
-+      <div>
-+        <button
-+          type="button"
-+          disabled={page <= 1}
-+          onClick={() => void load(page - 1)}
-+        >
-+          Previous page
-+        </button>
-+        <button
-+          type="button"
-+          disabled={page >= totalPages}
-+          onClick={() => void load(page + 1)}
-+        >
-+          Next page
-+        </button>
-+      </div>
-       {selected && (
-         <section>
-           <h2>Battery swap for {selected.code}</h2>
--          <input value={volts} onChange={(e) => setVolts(e.target.value)} />
--          <input
--            type="datetime-local"
--            value={servicedAt}
--            onChange={(e) => setServicedAt(e.target.value)}
--          />
--          <button
--            type="button"
--            onClick={() =>
--              void submitSwap(selected.id, Number(volts), servicedAt)
--            }
--          >
-+          <label>
-+            Cell volts
-+            <input
-+              value={volts}
-+              onChange={(e) => setVolts(e.target.value)}
-+              inputMode="decimal"
-+            />
-+          </label>
-+          {errorFor("cellVolts") && <p role="alert">{errorFor("cellVolts")}</p>}
-+          <label>
-+            Serviced at
-+            <input
-+              type="datetime-local"
-+              value={servicedAt}
-+              onChange={(e) => setServicedAt(e.target.value)}
-+            />
-+          </label>
-+          {errorFor("servicedAt") && (
-+            <p role="alert">{errorFor("servicedAt")}</p>
-+          )}
-+          <button type="button" onClick={() => void onSwap()}>
-             Record battery swap
-           </button>
-         </section>
-       )}
--      <input
--        type="file"
--        accept=".csv"
--        onChange={(e) => {
--          const file = e.target.files?.[0];
--          if (file) void uploadBeaconLogs(file);
--        }}
--      />
-+      <section>
-+        <h2>Beacon log upload (CSV)</h2>
-+        <input
-+          type="file"
-+          accept=".csv"
-+          onChange={(e) => void onUpload(e.target.files?.[0])}
-+        />
-+        {errorFor("file") && <p role="alert">{errorFor("file")}</p>}
-+      </section>
-+      {notice && <p>{notice}</p>}
-     </main>
-   );
- }
-diff --git a/workspace/frontend/src/apiClient.ts b/workspace/frontend/src/apiClient.ts
-index ddb6f6a..0291db4 100644
---- a/workspace/frontend/src/apiClient.ts
-+++ b/workspace/frontend/src/apiClient.ts
-@@ -1,8 +1,8 @@
- // SPDX-License-Identifier: MIT
--// Initial workspace client. It was written against the contract in
--// instruction.md, but several calls still use the older dialect, so the
--// board renders blank cells, repeats page 1, shows NaN drain deltas, and
--// loses server validation feedback.
-+// API client aligned with the contract in instruction.md: camelCase bodies,
-+// 1-based pages, numeric cellVolts, ISO 8601 UTC servicedAt, ETag / If-Match
-+// optimistic locking, Idempotency-Key deduplication, multipart CSV upload,
-+// and field_errors arrays surfaced to the form.
- 
- export interface Buoy {
-   id: number;
-@@ -22,52 +22,101 @@ export interface BuoyPage {
-   totalPages: number;
- }
- 
-+export interface SwapResult {
-+  swapId: number;
-+  buoyId: number;
-+  cellVolts: number;
-+  previousCellVolts: number;
-+  drainDelta: number;
-+  servicedAt: string;
-+  version: number;
-+}
-+
-+export interface FieldError {
-+  field: string;
-+  message: string;
-+}
-+
-+export class ApiError extends Error {
-+  status: number;
-+  fieldErrors: FieldError[];
-+
-+  constructor(status: number, message: string, fieldErrors: FieldError[]) {
-+    super(message);
-+    this.status = status;
-+    this.fieldErrors = fieldErrors;
-+  }
-+}
-+
- const BASE = import.meta.env.VITE_API_BASE ?? "";
- 
-+async function parseError(resp: Response): Promise<ApiError> {
-+  let detail = `request failed with HTTP ${resp.status}`;
-+  let fieldErrors: FieldError[] = [];
-+  try {
-+    const body = (await resp.json()) as {
-+      detail?: string;
-+      field_errors?: FieldError[];
-+    };
-+    if (body.detail) detail = body.detail;
-+    if (Array.isArray(body.field_errors)) fieldErrors = body.field_errors;
-+  } catch {
-+    // Non-JSON error body: keep the status-based message.
-+  }
-+  return new ApiError(resp.status, detail, fieldErrors);
-+}
-+
- export async function fetchBuoys(page: number, pageSize: number): Promise<BuoyPage> {
--  // BUG: backend expects 0-based offset/limit, so page 2 returns page 1 rows.
-   const resp = await fetch(`${BASE}/api/buoys?page=${page}&pageSize=${pageSize}`);
-+  if (!resp.ok) throw await parseError(resp);
-   return (await resp.json()) as BuoyPage;
- }
- 
- export async function fetchBuoy(id: number): Promise<{ buoy: Buoy; etag: string }> {
-   const resp = await fetch(`${BASE}/api/buoys/${id}`);
--  // BUG: ETag is hidden by CORS and never read, so If-Match is never sent.
--  return { buoy: (await resp.json()) as Buoy, etag: "" };
-+  if (!resp.ok) throw await parseError(resp);
-+  return { buoy: (await resp.json()) as Buoy, etag: resp.headers.get("ETag") ?? "" };
- }
- 
- export async function submitSwap(
-   buoyId: number,
-   cellVolts: number,
-   servicedAtLocal: string,
--): Promise<unknown> {
-+  etag: string,
-+): Promise<SwapResult> {
-   const resp = await fetch(`${BASE}/api/buoys/${buoyId}/battery-swaps`, {
-     method: "POST",
--    headers: { "Content-Type": "application/json" },
-+    headers: {
-+      "Content-Type": "application/json",
-+      "If-Match": etag,
-+      "Idempotency-Key": crypto.randomUUID(),
-+    },
-     body: JSON.stringify({
-       cellVolts,
--      // BUG: naive local timestamp, backend answers HTTP 400.
--      servicedAt: servicedAtLocal,
-+      servicedAt: new Date(servicedAtLocal).toISOString(),
-     }),
-   });
--  // BUG: error bodies are returned as if they were results; the 422
--  // field_errors array is dropped and never shown inline.
--  return resp.json();
-+  if (!resp.ok) throw await parseError(resp);
-+  return (await resp.json()) as SwapResult;
-+}
-+
-+export interface BeaconUploadResult {
-+  accepted: number;
-+  rejected: number;
-+  errors: { row: number; field: string; message: string }[];
- }
- 
--export async function uploadBeaconLogs(file: File): Promise<unknown> {
--  // BUG: sends JSON instead of multipart/form-data.
--  const text = await file.text();
-+export async function uploadBeaconLogs(file: File): Promise<BeaconUploadResult> {
-+  const form = new FormData();
-+  form.append("file", file);
-   const resp = await fetch(`${BASE}/api/beacon-logs`, {
-     method: "POST",
--    headers: { "Content-Type": "application/json" },
--    body: JSON.stringify({ rows: text.split("\n") }),
-+    body: form,
-   });
--  return resp.json();
-+  if (!resp.ok) throw await parseError(resp);
-+  return (await resp.json()) as BeaconUploadResult;
- }
- 
- export function drainDelta(buoy: Buoy, previousVolts: number): number {
--  // BUG: buoy.cellVolts is undefined against the snake_case payload, so the
--  // delta renders as NaN.
--  return buoy.cellVolts - previousVolts;
-+  return Math.round((buoy.cellVolts - previousVolts) * 1000) / 1000;
- }
+diff --git a/buoyops/telemetry.py b/buoyops/telemetry.py
+index 1032b49..3972bc3 100644
+--- a/buoyops/telemetry.py
++++ b/buoyops/telemetry.py
+@@ -18,7 +18,7 @@ class TelemetryStore:
+         accepted = 0
+         duplicates = 0
+         for row in rows:
+-            key = (row["buoy_id"], row["buoy_id"])
++            key = (row["buoy_id"], row["recorded_at"])
+             if key in self.readings:
+                 duplicates += 1
+                 continue
+@@ -46,12 +46,12 @@ def stale_alerts(buoys: list[dict], now: datetime | None = None, threshold_hours
+             continue
+         last_seen = parse_timestamp(str(buoy.get("last_seen_at")))
+         age_hours = (moment - last_seen).total_seconds() / 3600.0
+-        if age_hours > threshold_hours * 2:
++        if age_hours > threshold_hours:
+             alerts.append(
+                 {
+                     "buoy_id": buoy.get("id"),
+                     "age_hours": round(age_hours, 2),
+-                    "severity": "critical" if age_hours > threshold_hours * 4 else "warning",
++                    "severity": "critical" if age_hours > threshold_hours * 2 else "warning",
+                 }
+             )
+     return sorted(alerts, key=lambda row: (-float(row["age_hours"]), str(row["buoy_id"])))

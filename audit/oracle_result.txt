@@ -1,12 +1,12 @@
-oracle implementation: git apply --check solution/reference.patch exit=0; bash solution/solve.sh exit=0 output='applied solution/reference.patch'
-command: pytest verifier/test_api_contract.py -q
-exit_code=0
-
-...................                                                      [100%]
-=============================== warnings summary ===============================
-.venv/lib/python3.12/site-packages/starlette/testclient.py:40
-  /home/hatch/workspace/clawhunt-20677/.venv/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
-    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]
-
--- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-19 passed, 1 warning in 0.51s
+variant=oracle
+patch=solution/reference.patch
+offline_tests=28
+offline_passed=28
+live_tests=33
+live_passed=33
+live_health=ok
+postgres_local_version=16.2
+redis_local_version=8.12.2
+compose_postgres_image=postgres:16.4-alpine
+compose_redis_image=redis:7.2-alpine
+result=PASS

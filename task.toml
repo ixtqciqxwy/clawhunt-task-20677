@@ -1,14 +1,18 @@
 id = "clawhunt-task-20677"
-title = "B5 FastAPI + React interface integration: buoy maintenance console"
-category = "api"
+title = "B4 Python BuoyOps maintenance service"
+version = "3.0.0"
+category = "B4"
 difficulty = "medium"
 seed = 620677
-workspace = "workspace/"
-solution = "solution/solve.sh"
-verifier = "verifier/run_verifier.sh"
+workspace = "buoyops/"
+solution = "solution/reference.patch"
+alt_solution = "solution/alt_impl.patch"
+verifier = "tests/"
+compose = "docker-compose.yml"
 time_limit_hours = 72
 
 [stack]
-backend = "FastAPI 0.115.6 + Pydantic 2.10.3 (Python 3.12)"
-frontend = "React 18.3.1 + TypeScript 5.6.3 + Vite 5.4.11"
-database = "PostgreSQL 16 (postgres:16-alpine, asyncpg 0.30.0 driver)"
+language = "Python 3.12"
+database = "PostgreSQL 16.4 with pg8000 1.31.2"
+cache = "Redis 7.2 with redis 5.2.1"
+http = "ThreadingHTTPServer"

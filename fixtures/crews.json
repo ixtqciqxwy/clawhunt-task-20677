@@ -1,0 +1,26 @@
+[
+  {
+    "capacity": 3,
+    "home_region": "north",
+    "id": "CREW-A",
+    "name": "Harbor Crew A"
+  },
+  {
+    "capacity": 3,
+    "home_region": "east",
+    "id": "CREW-B",
+    "name": "Harbor Crew B"
+  },
+  {
+    "capacity": 3,
+    "home_region": "south",
+    "id": "CREW-C",
+    "name": "Harbor Crew C"
+  },
+  {
+    "capacity": 3,
+    "home_region": "west",
+    "id": "CREW-D",
+    "name": "Harbor Crew D"
+  }
+]

@@ -1,0 +1,66 @@
+[
+  {
+    "name": "LED lamp module",
+    "quantity_on_hand": 18,
+    "reorder_point": 4,
+    "reserved": 2,
+    "sku": "LAMP-LED-01",
+    "unit": "each"
+  },
+  {
+    "name": "Lithium battery pack",
+    "quantity_on_hand": 12,
+    "reorder_point": 3,
+    "reserved": 1,
+    "sku": "BAT-LIPO-02",
+    "unit": "each"
+  },
+  {
+    "name": "Galvanized mooring chain",
+    "quantity_on_hand": 40,
+    "reorder_point": 8,
+    "reserved": 5,
+    "sku": "CHAIN-GALV-03",
+    "unit": "metre"
+  },
+  {
+    "name": "Tilt sensor",
+    "quantity_on_hand": 9,
+    "reorder_point": 2,
+    "reserved": 0,
+    "sku": "SENSOR-TILT-04",
+    "unit": "each"
+  },
+  {
+    "name": "Solar panel",
+    "quantity_on_hand": 7,
+    "reorder_point": 2,
+    "reserved": 1,
+    "sku": "SOLAR-PANEL-05",
+    "unit": "each"
+  },
+  {
+    "name": "Watertight seal kit",
+    "quantity_on_hand": 25,
+    "reorder_point": 5,
+    "reserved": 3,
+    "sku": "SEAL-KIT-06",
+    "unit": "kit"
+  },
+  {
+    "name": "Telemetry antenna",
+    "quantity_on_hand": 11,
+    "reorder_point": 2,
+    "reserved": 0,
+    "sku": "ANTENNA-07",
+    "unit": "each"
+  },
+  {
+    "name": "Mooring shackle",
+    "quantity_on_hand": 60,
+    "reorder_point": 10,
+    "reserved": 6,
+    "sku": "SHACKLE-08",
+    "unit": "each"
+  }
+]

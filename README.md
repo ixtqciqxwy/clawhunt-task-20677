@@ -1,82 +1,49 @@
-# clawhunt-task-20677: buoy console API contract repair
+# clawhunt-task-20677 BuoyOps service
 
-B5 full-stack interface integration task (difficulty medium): repair four
-coupled contract mismatches between a FastAPI backend and a React 18 frontend
-in a maritime lighthouse-buoy maintenance console, preserving seeded data
-(6 sectors, 96 buoys, 200 battery logs, seed 620677).
+Version 3.0.0. Category B4. Primary language Python.
+
+BuoyOps is a maritime buoy maintenance service with deterministic seed data,
+real PostgreSQL persistence through pg8000, real Redis caching through the
+redis client, and a ThreadingHTTPServer HTTP interface. The starting source
+lives in `buoyops/`. Fixtures live in `fixtures/`. The single database schema
+and seed file lives in `db/init/001_buoyops.sql`.
 
 ## Layout
 
-- `task.yaml`, `task.toml`, `instruction.md`: task metadata and contract spec
-- `workspace/backend`: FastAPI app (`app.py`, `schemas.py`, `seed_buoys.py`)
-- `workspace/frontend`: React 18 + TypeScript SPA (`src/apiClient.ts`,
-  `src/BuoyBoard.tsx`)
-- `solution/solve.sh`, `solution/reference.patch`: reference fix
-- `solution/alt_impl.patch`: second, structurally distinct valid fix
-  (explicit wire mappers, per-buoy locks, fingerprint idempotency)
-- `verifier/test_api_contract.py`: 19 behavior-only contract tests
-- `verifier/test_e2e_playwright.py`: browser checks for the Compose stack
-- `verifier/benchmark.py`: before/after metric measurement
-- `Dockerfile`, `docker-compose.yml`: offline two-container stack
-  (FastAPI + built SPA, postgres:16-alpine) with healthchecks
-- `audit/`: measured verifier outcomes, metrics, license scan, SHA256SUMS
+- `buoyops/` contains the starting business source and composition root.
+- `fixtures/` contains buoy, inventory, and crew seed records.
+- `db/init/` contains the only SQL file.
+- `tests/` contains offline contract, HTTP, anti-cheat, and live integration
+  checks.
+- `solution/reference.patch` and `solution/alt_impl.patch` contain two
+  independent valid implementations.
+- `milestones/` and `checkpoints/` contain the milestone graph and reliable
+  checkpoint scripts.
+- `audit/` contains measured outcomes, mutation evidence, compliance output,
+  SPDX inventory, and SHA256SUMS.
+- `Dockerfile` packages requirements.lock, buoyops, db/init, fixtures, and
+  instruction.md.
+- `docker-compose.yml` defines db, cache, api, solve, and verify services on
+  an internal bridge network.
 
-## The four mismatches
+## Run locally
 
-1. snake_case + 0-based offset pagination vs camelCase + 1-based pages.
-2. NUMERIC(8,3) voltage as JSON strings and timezone-less `serviced_at`
-   causing NaN drain deltas and HTTP 400 on naive local timestamps.
-3. CORS omitting `If-Match`/`Idempotency-Key` and hiding `ETag`, with no
-   optimistic locking (HTTP 412) or idempotency deduplication.
-4. JSON instead of multipart/form-data CSV upload, and 422 responses
-   without a `field_errors` array for inline form feedback.
+Install the locked drivers with `pip install -r requirements.lock`, then run
+`python3 -B -m buoyops.main workflow` for the deterministic workflow summary.
+Run `python3 -B -m buoyops.main serve --host 127.0.0.1 --port 8080` for the
+HTTP service. Without PGHOST and REDIS_HOST, memory fallbacks keep local
+checks deterministic.
 
-## Measured before / after (audit/metrics.json)
+## Run the live stack
 
-Measured locally with `verifier/benchmark.py` through Starlette TestClient,
-50 list requests per variant:
+Build and start the stack with `docker compose up -d --build db cache api`.
+After health checks pass, run `docker compose run --rm verify`. The verify
+service uses PostgreSQL 16.4, Redis 7.2, and the API at http://api:8080 on
+the internal network.
 
-| Metric | Broken | Reference | Alt impl |
-| --- | --- | --- | --- |
-| Page 1 / page 2 overlapping buoy ids | 20 | 0 | 0 |
-| Distinct swap ids from a double submit | 2 | 1 | 1 |
-| cellVolts JSON type | str | float | float |
-| Naive timestamp POST status | 400 | 201 | 201 |
-| Page 1 payload bytes | 2899 | 2833 | 2833 |
-| GET /api/buoys p50 ms | 1.61 | 1.63 | 1.42 |
-| GET /api/buoys p95 ms | 1.94 | 2.15 | 1.65 |
+## Measured outcomes
 
-Verifier outcomes (19 contract tests, audit/*.txt): initial broken
-workspace 19 failed / 0 passed; reference implementation 19 passed; alt
-implementation 19 passed; fixed-frontend-only control 18 failed / 1 passed (only the frontend static contract test);
-reference minus idempotency replay 2 failed
-(`test_idempotency_key_replays_without_duplicate`,
-`test_concurrent_double_submit_creates_one_swap`); reference minus
-If-Match check 1 failed (`test_stale_if_match_returns_412`).
-
-## Run it
-
-Local API only:
-
-```bash
-pip install -r workspace/backend/requirements.txt
-uvicorn app:app --app-dir workspace/backend --port 8000
-bash solution/solve.sh          # apply the reference fix
-bash verifier/run_verifier.sh   # 19 contract tests + Playwright checks
-```
-
-Full stack (Docker): `docker compose build && docker compose up -d --wait`,
-then open http://localhost:8080. The backend uses a deterministic in-memory
-seeded store when `DATABASE_URL` is unset; with it set, battery swaps are
-also mirrored into PostgreSQL 16 through asyncpg (Apache-2.0), keeping the
-dependency set free of weak-copyleft licenses.
-
-## Honest execution boundary
-
-The authoring sandbox had no Docker daemon, so the Compose stack and the
-Playwright browser tests were not executed there; they are complete and
-runnable via the commands above, and the Playwright module skips with an
-explicit reason when the stack is unreachable. Everything else was executed
-locally: pytest contract suite per variant, ruff, `tsc --noEmit`, Vite
-production build, `git apply --check` for both patches, license/secret/PII
-scan, and the SHA-256 manifest. See `audit/quality_gates.txt`.
+Audit files record the broken baseline, reference implementation, alternate
+implementation, mutation score, source size, orphan module count, duplicate
+file count, and patch similarity. The receipt for host review is written
+outside the repository after the local commit.

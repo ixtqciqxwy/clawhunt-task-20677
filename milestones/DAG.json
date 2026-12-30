@@ -1,0 +1,8 @@
+{
+  "version": "3.0.0",
+  "milestones": [
+    {"id": "m1", "title": "Offline contract and HTTP behavior", "checkpoint": "checkpoints/m1", "depends_on": []},
+    {"id": "m2", "title": "Packaging, provenance, and anti-cheat compliance", "checkpoint": "checkpoints/m2", "depends_on": ["m1"]},
+    {"id": "m3", "title": "Live PostgreSQL, Redis, and HTTP integration", "checkpoint": "checkpoints/m3", "depends_on": ["m2"]}
+  ]
+}

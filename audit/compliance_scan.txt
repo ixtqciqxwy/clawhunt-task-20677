@@ -1,31 +1,8 @@
-HARBOR COMPLIANCE SCAN REPORT
-=============================
-Target: /home/hatch/workspace/clawhunt-20677/clawhunt-task-20677
-Status: FAIL
-Components Scanned: 27
-Blocked License Violations: 1
-Weak Copyleft Warnings: 0
-Unknown / Unresolved Licenses: 1
-Secret / PII Findings: 0
-Suppressed Synthetic PII Matches: 0
-
-[License Violations]
-  FAIL [python] asyncpg@0.30.0 spdx=Apache License, Version 2.0 category=unknown (workspace/backend/requirements.txt + venv)
-
-[Secret & PII Findings]
-  None
-
-[Ecosystem Summary]
-  node: 1
-  python: 25
-  repository: 1
-
-[Manual addendum, 2026-12-28]
-The single unknown entry above is a scanner alias gap, not an unlicensed
-dependency: asyncpg 0.30.0 declares "License: Apache License, Version 2.0"
-in its package metadata and ships the Apache License 2.0 text in its LICENSE
-file (verified locally). The harbor_kit alias table maps "APACHE LICENSE 2.0"
-but not the comma form "APACHE LICENSE, VERSION 2.0", so --strict-unknown
-reports it as unknown. Effective SPDX license: Apache-2.0 (permissive).
-Weak-copyleft warnings: 0. Secret/PII findings: 0. All other 26 scanned
-components resolved to permissive SPDX licenses.
+status=PASS
+src_files=23
+src_bytes=106444
+duplicate_line_rate=0.187500
+orphan_modules=0
+duplicate_files=0
+patch_similarity=0.03759119574625943
+failures=
