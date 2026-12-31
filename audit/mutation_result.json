@@ -154,13 +154,13 @@
       "status": "killed"
     },
     {
-      "file": "repository.py",
-      "id": "postgres-health-sql",
+      "file": "cache.py",
+      "id": "cache-report-ttl",
       "status": "killed"
     },
     {
-      "file": "cache.py",
-      "id": "redis-setex",
+      "file": "routing.py",
+      "id": "route-total-distance",
       "status": "killed"
     },
     {

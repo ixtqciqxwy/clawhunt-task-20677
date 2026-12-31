@@ -1,8 +1,8 @@
 diff --git a/buoyops/cache.py b/buoyops/cache.py
-index 9138901..8bd0836 100644
+index 79b7860..cd576dc 100644
 --- a/buoyops/cache.py
 +++ b/buoyops/cache.py
-@@ -199,7 +199,6 @@ class CacheGateway:
+@@ -199,11 +199,13 @@ class CacheGateway:
          return value if isinstance(value, dict) else None
  
      def store_report(self, report: dict) -> None:
@@ -10,6 +10,13 @@ index 9138901..8bd0836 100644
          self.backend.set_json(self.REPORT_KEY, report, ttl_seconds=60)
          for region in sorted(report.get("by_region", {})):
              self.backend.add_to_set(self.REGION_KEY, region)
+ 
++    def invalidate_report(self) -> None:
++        self.backend.delete(self.REPORT_KEY)
++
+     def regions(self) -> list[str]:
+         return self.backend.set_members(self.REGION_KEY)
+ 
 diff --git a/buoyops/compliance.py b/buoyops/compliance.py
 index 6a2852d..598ca13 100644
 --- a/buoyops/compliance.py
@@ -24,12 +31,14 @@ index 6a2852d..598ca13 100644
  
  def inspection_due_at(buoy: dict) -> datetime:
 diff --git a/buoyops/importers.py b/buoyops/importers.py
-index dfc1b96..3ffb7d2 100644
+index 230dbe1..3ffb7d2 100644
 --- a/buoyops/importers.py
 +++ b/buoyops/importers.py
-@@ -38,13 +38,21 @@ def parse_buoy_csv(text: str) -> dict:
+@@ -36,14 +36,24 @@ def parse_buoy_csv(text: str) -> dict:
+         raise ValidationError([field_error("file", "missing columns: " + ", ".join(missing))])
+     imported: list[dict] = []
      rejected: list[dict] = []
-     seen: set[str] = set()
++    seen: set[str] = set()
      for offset, raw in enumerate(reader):
 -        row_number = offset + 1
 +        row_number = offset + 2
@@ -47,9 +56,10 @@ index dfc1b96..3ffb7d2 100644
 +                }
 +            )
 +            continue
-         seen.add(cleaned["id"])
++        seen.add(cleaned["id"])
          imported.append(cleaned)
      return {"imported": imported, "rejected": rejected}
+ 
 diff --git a/buoyops/inventory.py b/buoyops/inventory.py
 index 7f2144d..2cceb19 100644
 --- a/buoyops/inventory.py
@@ -239,7 +249,7 @@ index e585954..221acd3 100644
      return "low"
  
 diff --git a/buoyops/routing.py b/buoyops/routing.py
-index df60351..2552fbc 100644
+index 3d31152..2552fbc 100644
 --- a/buoyops/routing.py
 +++ b/buoyops/routing.py
 @@ -20,7 +20,7 @@ def nearest_order(origin: dict, stops: list[dict]) -> list[dict]:
@@ -251,7 +261,31 @@ index df60351..2552fbc 100644
              remaining,
              key=lambda stop: (point_distance_km(cursor, stop), str(stop.get("id", ""))),
          )
-@@ -57,7 +57,7 @@ def plan_route(origin: dict, buoy_ids: list[str], buoys: dict[str, dict]) -> dic
+@@ -30,6 +30,23 @@ def nearest_order(origin: dict, stops: list[dict]) -> list[dict]:
+     return ordered
+ 
+ 
++def two_opt(origin: dict, stops: list[dict]) -> list[dict]:
++    best = list(stops)
++    improved = True
++    while improved and len(best) > 2:
++        improved = False
++        best_distance = route_distance_km(origin, best)
++        for left in range(len(best) - 1):
++            for right in range(left + 1, len(best)):
++                candidate = best[:left] + list(reversed(best[left : right + 1])) + best[right + 1 :]
++                distance = route_distance_km(origin, candidate)
++                if distance + 1e-9 < best_distance:
++                    best = candidate
++                    best_distance = distance
++                    improved = True
++    return best
++
++
+ def plan_route(origin: dict, buoy_ids: list[str], buoys: dict[str, dict]) -> dict:
+     if not isinstance(buoy_ids, list) or not buoy_ids:
+         raise ValidationError([field_error("buoy_ids", "must be a non-empty list")])
+@@ -40,7 +57,7 @@ def plan_route(origin: dict, buoy_ids: list[str], buoys: dict[str, dict]) -> dic
          if buoy_id not in buoys:
              raise NotFoundError(f"buoy {buoy_id} was not found")
          stops.append(buoys[buoy_id])
@@ -283,10 +317,27 @@ index 26ea34c..d763f96 100644
  
  
 diff --git a/buoyops/service.py b/buoyops/service.py
-index c1de5d7..678553d 100644
+index 16e0e60..678553d 100644
 --- a/buoyops/service.py
 +++ b/buoyops/service.py
-@@ -45,6 +45,11 @@ from .validation import (
+@@ -16,6 +16,7 @@ from .errors import (
+     ConflictError,
+     DomainError,
+     NotFoundError,
++    PreconditionFailedError,
+     PreconditionRequiredError,
+     ValidationError,
+     error_payload,
+@@ -25,7 +26,7 @@ from .geo import bounding_box, centroid, within_radius
+ from .importers import parse_buoy_csv
+ from .inventory import InventoryLedger
+ from .models import model_catalog, public_buoy, public_inventory, public_order
+-from .normalization import clean_text, normalize_code, normalize_status, parse_timestamp
++from .normalization import clean_text, normalize_code, normalize_region, normalize_status, parse_timestamp
+ from .pagination import paginate, parse_page, parse_page_size, stable_sort
+ from .reporting import build_report, region_summary
+ from .repository import RepositoryGateway
+@@ -44,6 +45,11 @@ from .validation import (
  VERSION = "3.0.0"
  
  
@@ -298,7 +349,7 @@ index c1de5d7..678553d 100644
  class BuoyOpsApplication:
      def __init__(
          self,
-@@ -69,7 +74,7 @@ class BuoyOpsApplication:
+@@ -68,7 +74,7 @@ class BuoyOpsApplication:
          return event
  
      def _invalidate(self) -> None:
@@ -307,7 +358,7 @@ index c1de5d7..678553d 100644
  
      def health(self) -> dict:
          database = self.repository.health()
-@@ -97,9 +102,11 @@ class BuoyOpsApplication:
+@@ -96,9 +102,11 @@ class BuoyOpsApplication:
          with self.lock:
              rows = [public_buoy(row) for row in self.buoys.values()]
              if region:
@@ -321,7 +372,7 @@ index c1de5d7..678553d 100644
              ordered = stable_sort(rows, sort)
              return paginate(ordered, parse_page(page), parse_page_size(page_size))
  
-@@ -111,7 +118,7 @@ class BuoyOpsApplication:
+@@ -110,7 +118,7 @@ class BuoyOpsApplication:
              return public_buoy(self.buoys[key])
  
      def buoy_etag(self, buoy_id: str) -> str:
@@ -330,7 +381,7 @@ index c1de5d7..678553d 100644
  
      def upsert_buoy(self, payload: dict, *, path_id: str | None = None, if_match: str | None = None) -> dict:
          with self.lock:
-@@ -120,6 +127,8 @@ class BuoyOpsApplication:
+@@ -119,6 +127,8 @@ class BuoyOpsApplication:
              if path_id is not None and existing is not None:
                  if if_match is None:
                      raise PreconditionRequiredError("If-Match header is required")
@@ -339,7 +390,7 @@ index c1de5d7..678553d 100644
              cleaned["version"] = int(existing.get("version", 1)) + 1 if existing else 1
              self.buoys[cleaned["id"]] = copy.deepcopy(cleaned)
              self.repository.save_record("buoys", cleaned)
-@@ -350,7 +359,8 @@ class BuoyOpsApplication:
+@@ -349,7 +359,8 @@ class BuoyOpsApplication:
          cors = {
              "Access-Control-Allow-Origin": "*",
              "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
@@ -349,7 +400,7 @@ index c1de5d7..678553d 100644
          }
          try:
              if method == "OPTIONS":
-@@ -360,8 +370,6 @@ class BuoyOpsApplication:
+@@ -359,8 +370,6 @@ class BuoyOpsApplication:
              return status, {**cors, "Content-Type": "application/json", **extra}, encoded
          except DomainError as exc:
              status, payload = error_payload(exc)

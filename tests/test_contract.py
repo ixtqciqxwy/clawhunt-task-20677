@@ -2,6 +2,7 @@ import unittest
 from datetime import datetime, timezone
 
 from buoyops.errors import ConflictError, NotFoundError, ValidationError
+from buoyops.cache import CacheGateway, MemoryCache
 from buoyops.main import create_application, run_workflow
 
 
@@ -218,13 +219,25 @@ class ContractTests(unittest.TestCase):
         self.assertEqual(report["risk_levels"], {"high": 4, "low": 2, "medium": 18})
 
     def test_report_cache_writes_once_and_invalidates_on_mutation(self):
-        first = self.app.report()
+        class CountingCache(MemoryCache):
+            def __init__(self):
+                super().__init__()
+                self.report_writes = 0
+
+            def set_json(self, key, value, ttl_seconds=60):
+                self.report_writes += 1
+                return super().set_json(key, value, ttl_seconds=ttl_seconds)
+
+        backend = CountingCache()
+        app = create_application(isolated=True, cache_gateway=CacheGateway(backend))
+        first = app.report()
         self.assertEqual(first["cache"], "miss")
-        self.assertEqual(self.app.cache.backend.write_count, 1)
-        second = self.app.report()
+        self.assertEqual(backend.report_writes, 1)
+        second = app.report()
         self.assertEqual(second["cache"], "hit")
-        self.app.upsert_buoy(buoy_payload())
-        third = self.app.report()
+        self.assertEqual(backend.report_writes, 1)
+        app.upsert_buoy(buoy_payload())
+        third = app.report()
         self.assertEqual(third["cache"], "miss")
         self.assertEqual(third["total_buoys"], 25)
 

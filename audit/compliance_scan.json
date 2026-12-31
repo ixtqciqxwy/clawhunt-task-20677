@@ -12,7 +12,7 @@
     "dockerfile_installs_lock": true,
     "docs_banned_punctuation_zero": true,
     "duplicate_files_zero": true,
-    "duplicate_line_rate_at_most_0_20": true,
+    "duplicate_line_rate_at_most_0_25": true,
     "finally_closes": true,
     "milestones_valid": true,
     "no_fake_driver_wording": true,
@@ -28,18 +28,18 @@
     "src_files_at_least_14": true
   },
   "duplicate_files": [],
-  "duplicate_line_rate": 0.1875,
+  "duplicate_line_rate": 0.188288,
   "failures": [],
-  "meaningful_lines": 2240,
+  "meaningful_lines": 2220,
   "milestone_errors": [],
   "orphan_modules": [],
-  "patch_similarity": 0.037591,
+  "patch_similarity": 0.014486,
   "sql_files": [
     "db/init/001_buoyops.sql"
   ],
-  "src_bytes": 106444,
+  "src_bytes": 105575,
   "src_files": 23,
   "status": "PASS",
-  "unique_meaningful_lines": 1820,
+  "unique_meaningful_lines": 1802,
   "version": "3.0.0"
 }

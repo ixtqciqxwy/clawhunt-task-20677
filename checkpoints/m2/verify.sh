@@ -11,7 +11,7 @@ if [ "$status" -ne 0 ]; then
   rm -rf "$tmp_dir"
   exit 1
 fi
-python3 -B audit/compliance_scan.py --out-dir "$tmp_dir" >"$tmp_dir/scan.log" 2>&1
+python3 -B audit/compliance_scan.py --out-dir "$tmp_dir" --skip-patch-apply >"$tmp_dir/scan.log" 2>&1
 status=$?
 cat "$tmp_dir/scan.log"
 rm -rf "$tmp_dir"

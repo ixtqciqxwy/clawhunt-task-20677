@@ -179,7 +179,7 @@ def cache_from_env() -> MemoryCache | RedisCache:
 
 
 class CacheGateway:
-    """Application facing cache operations with one write per summary."""
+    """Application facing cache operations for report summaries."""
 
     REPORT_KEY = "buoyops:report:v3"
     REGION_KEY = "buoyops:regions:v3"
@@ -203,9 +203,6 @@ class CacheGateway:
         self.backend.set_json(self.REPORT_KEY, report, ttl_seconds=60)
         for region in sorted(report.get("by_region", {})):
             self.backend.add_to_set(self.REGION_KEY, region)
-
-    def invalidate_report(self) -> None:
-        self.backend.delete(self.REPORT_KEY)
 
     def regions(self) -> list[str]:
         return self.backend.set_members(self.REGION_KEY)

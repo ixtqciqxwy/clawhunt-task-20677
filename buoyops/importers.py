@@ -36,7 +36,6 @@ def parse_buoy_csv(text: str) -> dict:
         raise ValidationError([field_error("file", "missing columns: " + ", ".join(missing))])
     imported: list[dict] = []
     rejected: list[dict] = []
-    seen: set[str] = set()
     for offset, raw in enumerate(reader):
         row_number = offset + 1
         payload = {key: (value.strip() if isinstance(value, str) else value) for key, value in raw.items() if key}
@@ -45,7 +44,6 @@ def parse_buoy_csv(text: str) -> dict:
         except ValidationError as exc:
             rejected.append({"row": row_number, "field_errors": exc.field_errors})
             continue
-        seen.add(cleaned["id"])
         imported.append(cleaned)
     return {"imported": imported, "rejected": rejected}
 

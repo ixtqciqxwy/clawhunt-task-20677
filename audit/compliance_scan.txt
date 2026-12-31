@@ -1,8 +1,8 @@
 status=PASS
 src_files=23
-src_bytes=106444
-duplicate_line_rate=0.187500
+src_bytes=105575
+duplicate_line_rate=0.188288
 orphan_modules=0
 duplicate_files=0
-patch_similarity=0.03759119574625943
+patch_similarity=0.014485657848086307
 failures=

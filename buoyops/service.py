@@ -16,7 +16,6 @@ from .errors import (
     ConflictError,
     DomainError,
     NotFoundError,
-    PreconditionFailedError,
     PreconditionRequiredError,
     ValidationError,
     error_payload,
@@ -26,7 +25,7 @@ from .geo import bounding_box, centroid, within_radius
 from .importers import parse_buoy_csv
 from .inventory import InventoryLedger
 from .models import model_catalog, public_buoy, public_inventory, public_order
-from .normalization import clean_text, normalize_code, normalize_region, normalize_status, parse_timestamp
+from .normalization import clean_text, normalize_code, normalize_status, parse_timestamp
 from .pagination import paginate, parse_page, parse_page_size, stable_sort
 from .reporting import build_report, region_summary
 from .repository import RepositoryGateway

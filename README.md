@@ -45,5 +45,4 @@ the internal network.
 
 Audit files record the broken baseline, reference implementation, alternate
 implementation, mutation score, source size, orphan module count, duplicate
-file count, and patch similarity. The receipt for host review is written
-outside the repository after the local commit.
+file count, and patch similarity.

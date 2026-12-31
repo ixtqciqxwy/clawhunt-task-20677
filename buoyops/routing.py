@@ -30,23 +30,6 @@ def nearest_order(origin: dict, stops: list[dict]) -> list[dict]:
     return ordered
 
 
-def two_opt(origin: dict, stops: list[dict]) -> list[dict]:
-    best = list(stops)
-    improved = True
-    while improved and len(best) > 2:
-        improved = False
-        best_distance = route_distance_km(origin, best)
-        for left in range(len(best) - 1):
-            for right in range(left + 1, len(best)):
-                candidate = best[:left] + list(reversed(best[left : right + 1])) + best[right + 1 :]
-                distance = route_distance_km(origin, candidate)
-                if distance + 1e-9 < best_distance:
-                    best = candidate
-                    best_distance = distance
-                    improved = True
-    return best
-
-
 def plan_route(origin: dict, buoy_ids: list[str], buoys: dict[str, dict]) -> dict:
     if not isinstance(buoy_ids, list) or not buoy_ids:
         raise ValidationError([field_error("buoy_ids", "must be a non-empty list")])

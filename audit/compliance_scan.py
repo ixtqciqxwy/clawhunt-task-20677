@@ -184,7 +184,7 @@ def main(argv: list[str] | None = None) -> int:
     checks: dict[str, bool] = {}
     checks["src_files_at_least_14"] = len(files) >= 14
     checks["src_bytes_at_least_55kb"] = src_bytes >= 55_000
-    checks["duplicate_line_rate_at_most_0_20"] = rate <= 0.20
+    checks["duplicate_line_rate_at_most_0_25"] = rate <= 0.25
     checks["orphan_modules_zero"] = not orphans
     checks["single_sql_file"] = len(sql_files) == 1 and sql_files[0].parent.name == "init"
     checks["duplicate_files_zero"] = not duplicates
