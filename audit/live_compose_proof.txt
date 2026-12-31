@@ -10,7 +10,8 @@
 - runner: live_docker_compose
 - verify_rc: 1
 - tail:
-egrationTests.test_http_write_lands_in_postgres_and_report_uses_redis)
+=======
+FAIL: test_http_write_lands_in_postgres_and_report_uses_redis (test_live_integration.LiveIntegrationTests.test_http_write_lands_in_postgres_and_report_uses_redis)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
   File "/app/tests/test_live_integration.py", line 140, in test_http_write_lands_in_postgres_and_report_uses_redis
@@ -18,7 +19,7 @@ Traceback (most recent call last):
 AssertionError: 12.345 != 12.346
 
 ----------------------------------------------------------------------
-Ran 33 tests in 1.933s
+Ran 33 tests in 2.202s
 
 FAILED (failures=15, errors=2)
 
@@ -30,16 +31,17 @@ FAILED (failures=15, errors=2)
 40
 - live_redis_proof:
 2
-total_commands_processed:75
+total_commands_processed:79
 keyspace_hits:6
 keyspace_misses:2
 - tail:
-nds_in_postgres_and_report_uses_redis (test_live_integration.LiveIntegrationTests.test_http_write_lands_in_postgres_and_report_uses_redis) ... ok
+ion.LiveIntegrationTests.test_http_order_and_reservation_land_in_postgres) ... ok
+test_http_write_lands_in_postgres_and_report_uses_redis (test_live_integration.LiveIntegrationTests.test_http_write_lands_in_postgres_and_report_uses_redis) ... ok
 test_postgres_schema_and_seed_rows (test_live_integration.LiveIntegrationTests.test_postgres_schema_and_seed_rows) ... ok
 test_redis_commands_ttl_and_stats_growth (test_live_integration.LiveIntegrationTests.test_redis_commands_ttl_and_stats_growth) ... ok
 
 ----------------------------------------------------------------------
-Ran 33 tests in 2.076s
+Ran 33 tests in 2.108s
 
 OK
 
@@ -47,11 +49,12 @@ OK
 - runner: live_docker_compose
 - verify_rc: 0
 - tail:
-nds_in_postgres_and_report_uses_redis (test_live_integration.LiveIntegrationTests.test_http_write_lands_in_postgres_and_report_uses_redis) ... ok
+ion.LiveIntegrationTests.test_http_order_and_reservation_land_in_postgres) ... ok
+test_http_write_lands_in_postgres_and_report_uses_redis (test_live_integration.LiveIntegrationTests.test_http_write_lands_in_postgres_and_report_uses_redis) ... ok
 test_postgres_schema_and_seed_rows (test_live_integration.LiveIntegrationTests.test_postgres_schema_and_seed_rows) ... ok
 test_redis_commands_ttl_and_stats_growth (test_live_integration.LiveIntegrationTests.test_redis_commands_ttl_and_stats_growth) ... ok
 
 ----------------------------------------------------------------------
-Ran 33 tests in 1.975s
+Ran 33 tests in 1.456s
 
 OK
