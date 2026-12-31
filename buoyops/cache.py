@@ -17,7 +17,6 @@ class MemoryCache:
     def __init__(self):
         self.values: dict[str, tuple[Any, float | None]] = {}
         self.sets: dict[str, set[str]] = {}
-        self.write_count = 0
 
     def _expired(self, key: str) -> bool:
         item = self.values.get(key)
@@ -38,7 +37,6 @@ class MemoryCache:
         return copy.deepcopy(self.values[key][0])
 
     def set_json(self, key: str, value: Any, ttl_seconds: int = 60) -> None:
-        self.write_count += 1
         self.values[key] = (copy.deepcopy(value), time.monotonic() + ttl_seconds)
 
     def delete(self, key: str) -> int:
@@ -80,7 +78,6 @@ class RedisCache:
         self.port = port
         self.db = db
         self.password = password or None
-        self.write_count = 0
 
     def _client(self):
         try:
@@ -120,7 +117,6 @@ class RedisCache:
         client = self._client()
         try:
             client.setex(key, ttl_seconds, json.dumps(value, sort_keys=True))
-            self.write_count += 1
         except Exception as exc:
             raise InfrastructureError("redis setex failed") from exc
         finally:

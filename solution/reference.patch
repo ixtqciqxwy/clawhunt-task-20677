@@ -1,8 +1,8 @@
 diff --git a/buoyops/cache.py b/buoyops/cache.py
-index 79b7860..cd576dc 100644
+index 94683c2..47d247b 100644
 --- a/buoyops/cache.py
 +++ b/buoyops/cache.py
-@@ -199,11 +199,13 @@ class CacheGateway:
+@@ -195,11 +195,13 @@ class CacheGateway:
          return value if isinstance(value, dict) else None
  
      def store_report(self, report: dict) -> None:
@@ -317,10 +317,10 @@ index 26ea34c..d763f96 100644
  
  
 diff --git a/buoyops/service.py b/buoyops/service.py
-index 16e0e60..678553d 100644
+index 62a3134..7d3fda5 100644
 --- a/buoyops/service.py
 +++ b/buoyops/service.py
-@@ -16,6 +16,7 @@ from .errors import (
+@@ -15,6 +15,7 @@ from .errors import (
      ConflictError,
      DomainError,
      NotFoundError,
@@ -328,16 +328,16 @@ index 16e0e60..678553d 100644
      PreconditionRequiredError,
      ValidationError,
      error_payload,
-@@ -25,7 +26,7 @@ from .geo import bounding_box, centroid, within_radius
+@@ -24,7 +25,7 @@ from .geo import bounding_box, centroid, within_radius
  from .importers import parse_buoy_csv
  from .inventory import InventoryLedger
- from .models import model_catalog, public_buoy, public_inventory, public_order
+ from .models import model_catalog, public_buoy, public_order
 -from .normalization import clean_text, normalize_code, normalize_status, parse_timestamp
 +from .normalization import clean_text, normalize_code, normalize_region, normalize_status, parse_timestamp
  from .pagination import paginate, parse_page, parse_page_size, stable_sort
  from .reporting import build_report, region_summary
  from .repository import RepositoryGateway
-@@ -44,6 +45,11 @@ from .validation import (
+@@ -43,6 +44,11 @@ from .validation import (
  VERSION = "3.0.0"
  
  
@@ -349,7 +349,7 @@ index 16e0e60..678553d 100644
  class BuoyOpsApplication:
      def __init__(
          self,
-@@ -68,7 +74,7 @@ class BuoyOpsApplication:
+@@ -67,7 +73,7 @@ class BuoyOpsApplication:
          return event
  
      def _invalidate(self) -> None:
@@ -358,7 +358,7 @@ index 16e0e60..678553d 100644
  
      def health(self) -> dict:
          database = self.repository.health()
-@@ -96,9 +102,11 @@ class BuoyOpsApplication:
+@@ -95,9 +101,11 @@ class BuoyOpsApplication:
          with self.lock:
              rows = [public_buoy(row) for row in self.buoys.values()]
              if region:
@@ -372,7 +372,7 @@ index 16e0e60..678553d 100644
              ordered = stable_sort(rows, sort)
              return paginate(ordered, parse_page(page), parse_page_size(page_size))
  
-@@ -110,7 +118,7 @@ class BuoyOpsApplication:
+@@ -109,7 +117,7 @@ class BuoyOpsApplication:
              return public_buoy(self.buoys[key])
  
      def buoy_etag(self, buoy_id: str) -> str:
@@ -381,7 +381,7 @@ index 16e0e60..678553d 100644
  
      def upsert_buoy(self, payload: dict, *, path_id: str | None = None, if_match: str | None = None) -> dict:
          with self.lock:
-@@ -119,6 +127,8 @@ class BuoyOpsApplication:
+@@ -118,6 +126,8 @@ class BuoyOpsApplication:
              if path_id is not None and existing is not None:
                  if if_match is None:
                      raise PreconditionRequiredError("If-Match header is required")
@@ -390,7 +390,7 @@ index 16e0e60..678553d 100644
              cleaned["version"] = int(existing.get("version", 1)) + 1 if existing else 1
              self.buoys[cleaned["id"]] = copy.deepcopy(cleaned)
              self.repository.save_record("buoys", cleaned)
-@@ -349,7 +359,8 @@ class BuoyOpsApplication:
+@@ -348,7 +358,8 @@ class BuoyOpsApplication:
          cors = {
              "Access-Control-Allow-Origin": "*",
              "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
@@ -400,7 +400,7 @@ index 16e0e60..678553d 100644
          }
          try:
              if method == "OPTIONS":
-@@ -359,8 +370,6 @@ class BuoyOpsApplication:
+@@ -358,8 +369,6 @@ class BuoyOpsApplication:
              return status, {**cors, "Content-Type": "application/json", **extra}, encoded
          except DomainError as exc:
              status, payload = error_payload(exc)

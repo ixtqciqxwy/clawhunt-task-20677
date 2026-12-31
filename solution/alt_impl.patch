@@ -846,10 +846,10 @@ index 0000000..cd0d4fb
 +            encoded = json.dumps(payload, sort_keys=True).encode("utf-8")
 +            return status, {**cors, "Content-Type": "application/json"}, encoded
 diff --git a/buoyops/cache.py b/buoyops/cache.py
-index 79b7860..633502a 100644
+index 94683c2..29e4359 100644
 --- a/buoyops/cache.py
 +++ b/buoyops/cache.py
-@@ -204,6 +204,9 @@ class CacheGateway:
+@@ -200,6 +200,9 @@ class CacheGateway:
          for region in sorted(report.get("by_region", {})):
              self.backend.add_to_set(self.REGION_KEY, region)
  

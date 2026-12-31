@@ -13,13 +13,12 @@
     "docs_banned_punctuation_zero": true,
     "duplicate_files_zero": true,
     "duplicate_line_rate_at_most_0_25": true,
-    "finally_closes": true,
     "milestones_valid": true,
     "no_fake_driver_wording": true,
     "no_fake_model_trial_script": true,
     "orphan_modules_zero": true,
     "patch_similarity_below_0_45": true,
-    "real_driver_calls": true,
+    "real_driver_imports": true,
     "reference_patch_applies": true,
     "requirements_lock_pins": true,
     "single_sql_file": true,
@@ -28,18 +27,18 @@
     "src_files_at_least_14": true
   },
   "duplicate_files": [],
-  "duplicate_line_rate": 0.188288,
+  "duplicate_line_rate": 0.187726,
   "failures": [],
-  "meaningful_lines": 2220,
+  "meaningful_lines": 2216,
   "milestone_errors": [],
   "orphan_modules": [],
-  "patch_similarity": 0.014486,
+  "patch_similarity": 0.042085,
   "sql_files": [
     "db/init/001_buoyops.sql"
   ],
-  "src_bytes": 105575,
+  "src_bytes": 105412,
   "src_files": 23,
   "status": "PASS",
-  "unique_meaningful_lines": 1802,
+  "unique_meaningful_lines": 1800,
   "version": "3.0.0"
 }

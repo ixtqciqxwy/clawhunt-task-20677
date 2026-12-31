@@ -6,7 +6,6 @@ import copy
 import json
 import threading
 from datetime import datetime, timezone
-from typing import Any
 from urllib.parse import unquote
 
 from .audit_trail import AuditTrail
@@ -24,7 +23,7 @@ from .errors import (
 from .geo import bounding_box, centroid, within_radius
 from .importers import parse_buoy_csv
 from .inventory import InventoryLedger
-from .models import model_catalog, public_buoy, public_inventory, public_order
+from .models import model_catalog, public_buoy, public_order
 from .normalization import clean_text, normalize_code, normalize_status, parse_timestamp
 from .pagination import paginate, parse_page, parse_page_size, stable_sort
 from .reporting import build_report, region_summary

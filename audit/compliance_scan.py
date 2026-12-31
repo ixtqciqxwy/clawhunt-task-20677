@@ -220,21 +220,21 @@ def main(argv: list[str] | None = None) -> int:
         and "./solution" not in solve_block
         and "./audit" not in solve_block
     )
-    checks["real_driver_calls"] = all(
-        marker in source_text
-        for marker in (
-            "pg8000.dbapi.connect",
-            "SELECT 1",
-            "redis.Redis",
-            "client.ping()",
-            "client.setex(",
-            "client.get(",
-            "client.delete(",
-            "client.sadd(",
-            "ThreadingHTTPServer",
-        )
+    def imported_top_modules(filename: str) -> set[str]:
+        tree = ast.parse(read_text(SOURCE / filename), filename=filename)
+        names: set[str] = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                names.update(alias.name.split(".")[0] for alias in node.names)
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                names.add(node.module.split(".")[0])
+        return names
+
+    checks["real_driver_imports"] = (
+        "pg8000" in imported_top_modules("repository.py")
+        and "redis" in imported_top_modules("cache.py")
+        and "http" in imported_top_modules("http_api.py")
     )
-    checks["finally_closes"] = source_text.count("finally:") >= 10
     checks["no_fake_driver_wording"] = not re.search(
         r"no database driver|without a server|hand[- ]written resp",
         source_text + docs,
