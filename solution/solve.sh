@@ -2,10 +2,17 @@
 export PYTHONDONTWRITEBYTECODE=1
 set -eu
 cd "$(dirname "$0")/.."
-if git apply --reverse --check solution/reference.patch 2>/dev/null; then
-  echo "reference patch already applied"
+if [ "${ALT:-0}" = "1" ]; then
+  PATCH="solution/alt_impl.patch"
+  NAME="alternate"
+else
+  PATCH="solution/reference.patch"
+  NAME="reference"
+fi
+if git apply --reverse --check "$PATCH" 2>/dev/null; then
+  echo "$NAME patch already applied"
   exit 0
 fi
-git apply --check solution/reference.patch
-git apply solution/reference.patch
-echo "reference patch applied"
+git apply --check "$PATCH"
+git apply "$PATCH"
+echo "$NAME patch applied"
