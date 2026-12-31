@@ -1,0 +1,134 @@
+diff --git a/buoyops/compliance.py b/buoyops/compliance.py
+index 6a2852d..598ca13 100644
+--- a/buoyops/compliance.py
++++ b/buoyops/compliance.py
+@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
+ 
+ from .normalization import parse_timestamp
+ 
+-INSPECTION_INTERVAL_DAYS = 365
++INSPECTION_INTERVAL_DAYS = 180
+ 
+ 
+ def inspection_due_at(buoy: dict) -> datetime:
+diff --git a/buoyops/pagination.py b/buoyops/pagination.py
+index d49ee86..bcfc589 100644
+--- a/buoyops/pagination.py
++++ b/buoyops/pagination.py
+@@ -41,9 +41,9 @@ def stable_sort(rows: list[dict], sort: str = "name") -> list[dict]:
+ 
+ 
+ def paginate(rows: list[dict], page: int, page_size: int) -> dict[str, Any]:
++    total = len(rows)
+     start = (page - 1) * page_size
+     items = rows[start : start + page_size]
+-    total = len(items)
+     return {
+         "items": items,
+         "page": page,
+diff --git a/buoyops/risk.py b/buoyops/risk.py
+index e585954..221acd3 100644
+--- a/buoyops/risk.py
++++ b/buoyops/risk.py
+@@ -8,9 +8,9 @@ from .normalization import parse_timestamp
+ 
+ STATUS_POINTS = {
+     "active": 0,
+-    "maintenance": 18,
+-    "offline": 42,
+-    "decommissioned": 8,
++    "maintenance": 15,
++    "offline": 35,
++    "decommissioned": 5,
+ }
+ 
+ 
+@@ -21,26 +21,22 @@ def _age_days(value: str, now: datetime) -> float:
+ 
+ def battery_points(battery_pct: int) -> int:
+     battery = max(0, min(100, int(battery_pct)))
+-    if battery >= 70:
++    if battery >= 60:
+         return 0
+-    if battery >= 50:
+-        return 8
+-    if battery >= 30:
+-        return 18
+-    if battery >= 15:
+-        return 30
+-    return 42
++    if battery >= 40:
++        return 10
++    if battery >= 20:
++        return 22
++    return 35
+ 
+ 
+ def staleness_points(last_seen_at: str, now: datetime) -> int:
+     age = _age_days(last_seen_at, now)
+-    if age <= 1:
++    if age <= 3:
+         return 0
+-    if age <= 7:
+-        return 6
+-    if age <= 30:
+-        return 14
+-    return 24
++    if age <= 14:
++        return 10
++    return 20
+ 
+ 
+ def inspection_points(inspected_at: str, now: datetime) -> int:
+@@ -48,18 +44,16 @@ def inspection_points(inspected_at: str, now: datetime) -> int:
+     if age <= 90:
+         return 0
+     if age <= 180:
+-        return 8
+-    if age <= 365:
+-        return 16
+-    return 24
++        return 7
++    return 15
+ 
+ 
+ def risk_band(score: int) -> str:
+-    if score >= 80:
++    if score >= 75:
+         return "critical"
+-    if score >= 55:
++    if score >= 50:
+         return "high"
+-    if score >= 30:
++    if score >= 25:
+         return "medium"
+     return "low"
+ 
+diff --git a/buoyops/telemetry.py b/buoyops/telemetry.py
+index 1032b49..3972bc3 100644
+--- a/buoyops/telemetry.py
++++ b/buoyops/telemetry.py
+@@ -18,7 +18,7 @@ class TelemetryStore:
+         accepted = 0
+         duplicates = 0
+         for row in rows:
+-            key = (row["buoy_id"], row["buoy_id"])
++            key = (row["buoy_id"], row["recorded_at"])
+             if key in self.readings:
+                 duplicates += 1
+                 continue
+@@ -46,12 +46,12 @@ def stale_alerts(buoys: list[dict], now: datetime | None = None, threshold_hours
+             continue
+         last_seen = parse_timestamp(str(buoy.get("last_seen_at")))
+         age_hours = (moment - last_seen).total_seconds() / 3600.0
+-        if age_hours > threshold_hours * 2:
++        if age_hours > threshold_hours:
+             alerts.append(
+                 {
+                     "buoy_id": buoy.get("id"),
+                     "age_hours": round(age_hours, 2),
+-                    "severity": "critical" if age_hours > threshold_hours * 4 else "warning",
++                    "severity": "critical" if age_hours > threshold_hours * 2 else "warning",
+                 }
+             )
+     return sorted(alerts, key=lambda row: (-float(row["age_hours"]), str(row["buoy_id"])))

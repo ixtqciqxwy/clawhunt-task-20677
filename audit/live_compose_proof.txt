@@ -19,7 +19,7 @@ Traceback (most recent call last):
 AssertionError: 12.345 != 12.346
 
 ----------------------------------------------------------------------
-Ran 33 tests in 2.500s
+Ran 33 tests in 2.925s
 
 FAILED (failures=15, errors=2)
 
@@ -31,7 +31,7 @@ FAILED (failures=15, errors=2)
 40
 - live_redis_proof:
 2
-total_commands_processed:75
+total_commands_processed:80
 keyspace_hits:6
 keyspace_misses:2
 - tail:
@@ -41,7 +41,7 @@ test_postgres_schema_and_seed_rows (test_live_integration.LiveIntegrationTests.t
 test_redis_commands_ttl_and_stats_growth (test_live_integration.LiveIntegrationTests.test_redis_commands_ttl_and_stats_growth) ... ok
 
 ----------------------------------------------------------------------
-Ran 33 tests in 2.033s
+Ran 33 tests in 2.860s
 
 OK
 
@@ -55,6 +55,6 @@ test_postgres_schema_and_seed_rows (test_live_integration.LiveIntegrationTests.t
 test_redis_commands_ttl_and_stats_growth (test_live_integration.LiveIntegrationTests.test_redis_commands_ttl_and_stats_growth) ... ok
 
 ----------------------------------------------------------------------
-Ran 33 tests in 2.371s
+Ran 33 tests in 3.063s
 
 OK
